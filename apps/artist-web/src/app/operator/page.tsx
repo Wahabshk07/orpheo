@@ -38,12 +38,14 @@ export default function OperatorPage() {
     setItems(data);
   }, []);
 
-  // Queue state is populated asynchronously after mount; the effect is the sole initial loader.
-  // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(() => {
     let active = true;
     void load().catch((cause: unknown) => {
-      if (active) setError(cause instanceof Error ? cause.message : "Unable to load applications. Please retry.");
+      if (active) {
+        // This is the asynchronous initial-load error state, not a render-time state update.
+        // eslint-disable-next-line react-hooks/set-state-in-effect
+        setError(cause instanceof Error ? cause.message : "Unable to load applications. Please retry.");
+      }
     }).finally(() => {
       if (active) setLoading(false);
     });
