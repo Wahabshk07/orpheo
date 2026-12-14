@@ -8,6 +8,8 @@ import { AuthLayout } from "@/components/auth-layout";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { fetchWithTimeout } from "@/lib/auth-session";
+import { getUserErrorMessage, readApiResponse } from "@/lib/api-errors";
 
 function ResetPasswordForm() {
   const params = useSearchParams();
@@ -20,6 +22,7 @@ function ResetPasswordForm() {
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (loading) return;
     setError("");
     if (password !== confirm) {
       setError("The passwords do not match.");
@@ -27,16 +30,15 @@ function ResetPasswordForm() {
     }
     setLoading(true);
     try {
-      const response = await fetch("/api/bff/auth/reset-password", {
+      const response = await fetchWithTimeout("/api/bff/auth/reset-password", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ token, password }),
       });
-      const result = await response.json();
-      if (!response.ok) throw new Error(result.message ?? "This reset link is invalid or expired.");
+      await readApiResponse<{ message: string }>(response);
       router.replace("/login?passwordReset=1");
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Please try again.");
+      setError(getUserErrorMessage(cause, "This reset link is invalid or expired. Request a new one."));
     } finally {
       setLoading(false);
     }

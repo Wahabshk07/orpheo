@@ -6,6 +6,7 @@ import { NestFactory } from '@nestjs/core';
 import { AppModule } from './app.module';
 import { getAllowedOrigins } from './config/allowed-origins';
 import { RedisIoAdapter } from './realtime/redis-io.adapter';
+import { ApiExceptionFilter } from './observability/api-exception.filter';
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule, { bodyParser: false });
@@ -30,6 +31,7 @@ async function bootstrap() {
     forbidNonWhitelisted: true,
     transform: true,
   }));
+  app.useGlobalFilters(new ApiExceptionFilter());
   const redisUrl = process.env.REDIS_URL;
   if (!redisUrl) throw new Error('REDIS_URL is required for the Socket.IO Redis adapter');
   const redisIoAdapter = new RedisIoAdapter(app, redisUrl);
