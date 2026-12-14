@@ -38,6 +38,8 @@ export default function OperatorPage() {
     setItems(data);
   }, []);
 
+  // Queue state is populated asynchronously after mount; the effect is the sole initial loader.
+  // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(() => {
     let active = true;
     void load().catch((cause: unknown) => {
