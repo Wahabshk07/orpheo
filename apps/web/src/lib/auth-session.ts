@@ -9,11 +9,15 @@ export type AuthSession = { accessToken: string; user: SessionUser };
 
 let accessToken: string | null = null;
 let user: SessionUser | null = null;
+let sessionVersion = 0;
 let refreshInFlight: Promise<AuthSession | null> | null = null;
 const listeners = new Set<() => void>();
 
 function notify() {
   listeners.forEach((listener) => listener());
+}
+function currentSession(): AuthSession | null {
+  return accessToken && user ? { accessToken, user } : null;
 }
 export function getAccessToken() {
   return accessToken;
@@ -28,11 +32,13 @@ export function subscribeSession(listener: () => void) {
   };
 }
 export function setSession(session: AuthSession) {
+  sessionVersion += 1;
   accessToken = session.accessToken;
   user = session.user;
   notify();
 }
 export function clearSession() {
+  sessionVersion += 1;
   accessToken = null;
   user = null;
   notify();
@@ -66,25 +72,33 @@ export async function fetchWithTimeout(input: RequestInfo | URL, init: RequestIn
 
 export function refreshSession(): Promise<AuthSession | null> {
   if (!refreshInFlight) {
+    const versionAtStart = sessionVersion;
     refreshInFlight = (async () => {
-      const response = await fetchWithTimeout(
-        "/api/bff/auth/refresh",
-        { method: "POST", credentials: "same-origin", cache: "no-store" },
-        10_000,
-      );
-      if (response.status === 401) {
-        clearSession();
-        return null;
+      try {
+        const response = await fetchWithTimeout(
+          "/api/bff/auth/refresh",
+          { method: "POST", credentials: "same-origin", cache: "no-store" },
+          10_000,
+        );
+        if (versionAtStart !== sessionVersion) return currentSession();
+        if (response.status === 401) {
+          clearSession();
+          return null;
+        }
+        const session = await readApiResponse<AuthSession>(response);
+        if (versionAtStart !== sessionVersion) return currentSession();
+        if (!session?.accessToken || !session.user) {
+          throw new ApiRequestError("We couldn't verify your session. Please sign in again.", {
+            status: response.status,
+            code: "INVALID_SESSION_RESPONSE",
+          });
+        }
+        setSession(session);
+        return session;
+      } catch (error) {
+        if (versionAtStart !== sessionVersion) return currentSession();
+        throw error;
       }
-      const session = await readApiResponse<AuthSession>(response);
-      if (!session?.accessToken || !session.user) {
-        throw new ApiRequestError("We couldn't verify your session. Please sign in again.", {
-          status: response.status,
-          code: "INVALID_SESSION_RESPONSE",
-        });
-      }
-      setSession(session);
-      return session;
     })().finally(() => {
       refreshInFlight = null;
     });

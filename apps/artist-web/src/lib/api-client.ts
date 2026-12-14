@@ -13,6 +13,7 @@ export class ArtistApiError extends Error {
 type ArtistSession = { accessToken: string; portalRole?: string };
 
 let accessToken: string | null = null;
+let sessionVersion = 0;
 let refreshInFlight: Promise<ArtistSession | null> | null = null;
 
 function safeMessage(status: number, payload: unknown) {
@@ -83,20 +84,29 @@ async function fetchTimed(input: RequestInfo | URL, init: RequestInit = {}, time
 
 export async function refreshArtistSession(): Promise<ArtistSession | null> {
   if (!refreshInFlight) {
+    const versionAtStart = sessionVersion;
     refreshInFlight = (async () => {
-      const response = await fetchTimed("/api/bff/auth/refresh", {
-        method: "POST",
-        credentials: "same-origin",
-        cache: "no-store",
-      }, 10_000);
-      if (response.status === 401) {
-        accessToken = null;
-        return null;
+      try {
+        const response = await fetchTimed("/api/bff/auth/refresh", {
+          method: "POST",
+          credentials: "same-origin",
+          cache: "no-store",
+        }, 10_000);
+        if (versionAtStart !== sessionVersion) return accessToken ? { accessToken } : null;
+        if (response.status === 401) {
+          accessToken = null;
+          sessionVersion += 1;
+          return null;
+        }
+        const session = await readResponse<ArtistSession>(response);
+        if (versionAtStart !== sessionVersion) return accessToken ? { accessToken } : null;
+        if (!session?.accessToken) throw new ArtistApiError("We couldn't verify your session. Please sign in again.", response.status, "INVALID_SESSION");
+        accessToken = session.accessToken;
+        return session;
+      } catch (error) {
+        if (versionAtStart !== sessionVersion) return accessToken ? { accessToken } : null;
+        throw error;
       }
-      const session = await readResponse<ArtistSession>(response);
-      if (!session?.accessToken) throw new ArtistApiError("We couldn't verify your session. Please sign in again.", response.status, "INVALID_SESSION");
-      accessToken = session.accessToken;
-      return session;
     })().finally(() => {
       refreshInFlight = null;
     });
@@ -128,7 +138,7 @@ export async function artistApiFetch(
   const session = await refreshArtistSession();
   if (!session) return response;
   const retried = await send(session.accessToken);
-  if (retried.status === 401) accessToken = null;
+  if (retried.status === 401) clearArtistSession();
   return retried;
 }
 
@@ -141,5 +151,6 @@ export async function artistApiJson<T>(
 }
 
 export function clearArtistSession() {
+  sessionVersion += 1;
   accessToken = null;
 }

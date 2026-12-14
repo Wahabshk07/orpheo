@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   ArtistApiError, artistApiFetch, artistApiJson, clearArtistSession, refreshArtistSession,
@@ -29,14 +29,14 @@ export default function OperatorPage() {
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState("");
 
-  async function load() {
+  const load = useCallback(async () => {
     const session = await refreshArtistSession();
     if (!session?.accessToken) throw new ArtistApiError("Your operator session has expired. Sign in again.", 401, "UNAUTHORIZED");
     const data = await artistApiJson<Application[]>("/api/bff/operator/applications", {
       headers: { Authorization: `Bearer ${session.accessToken}` },
     });
     setItems(data);
-  }
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -46,7 +46,7 @@ export default function OperatorPage() {
       if (active) setLoading(false);
     });
     return () => { active = false; };
-  }, []);
+  }, [load]);
 
   async function review(applicationId: string, action: string) {
     if (busy) return;
