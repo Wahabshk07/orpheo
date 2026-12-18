@@ -39,7 +39,6 @@ export function createMusicApiClient(accessToken: string | null) {
     if (!accessToken) return [];
 
     const query = search.trim();
-    if (!query) return [];
     const key = `${accessToken}:${query.toLowerCase()}`;
     const cached = searchCache.get(key);
     if (cached && cached.expiresAt > Date.now()) return cached.tracks;
