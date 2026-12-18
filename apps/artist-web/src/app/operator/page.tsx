@@ -29,28 +29,29 @@ export default function OperatorPage() {
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState("");
 
-  const load = useCallback(async () => {
+  const fetchApplications = useCallback(async () => {
     const session = await refreshArtistSession();
     if (!session?.accessToken) throw new ArtistApiError("Your operator session has expired. Sign in again.", 401, "UNAUTHORIZED");
-    const data = await artistApiJson<Application[]>("/api/bff/operator/applications", {
+    return artistApiJson<Application[]>("/api/bff/operator/applications", {
       headers: { Authorization: `Bearer ${session.accessToken}` },
     });
-    setItems(data);
   }, []);
 
   useEffect(() => {
     let active = true;
-    void load().catch((cause: unknown) => {
-      if (active) {
-        // This is the asynchronous initial-load error state, not a render-time state update.
-        // eslint-disable-next-line react-hooks/set-state-in-effect
-        setError(cause instanceof Error ? cause.message : "Unable to load applications. Please retry.");
+    const initialize = async () => {
+      try {
+        const data = await fetchApplications();
+        if (active) setItems(data);
+      } catch (cause) {
+        if (active) setError(cause instanceof Error ? cause.message : "Unable to load applications. Please retry.");
+      } finally {
+        if (active) setLoading(false);
       }
-    }).finally(() => {
-      if (active) setLoading(false);
-    });
+    };
+    void initialize();
     return () => { active = false; };
-  }, [load]);
+  }, [fetchApplications]);
 
   async function review(applicationId: string, action: string) {
     if (busy) return;
@@ -62,7 +63,7 @@ export default function OperatorPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ applicationId, action }),
       });
-      await load();
+      setItems(await fetchApplications());
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Review action failed. Please try again.");
     } finally {
