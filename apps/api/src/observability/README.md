@@ -4,23 +4,20 @@
 
 ## Purpose
 
-Low-overhead Prometheus text metrics for HTTP latency, status codes, Socket.IO event counts and process memory. Route labels use Nest route templates, never raw URLs or user-provided identifiers.
-
-## Security
-
-Production scraping requires a bearer token in `METRICS_TOKEN`. Use a random secret of at least 32 characters and keep the endpoint private to the monitoring network where possible. Metrics contain aggregate operational data only; never add tokens, message bodies, room IDs or user IDs as labels.
+Low-overhead Prometheus text metrics, request correlation, privacy-safe HTTP access logs and normalized HTTP exception responses.
 
 ## Files
 
-- `metrics.controller.ts` — protected scrape endpoint.
+- `api-exception.filter.ts` — Stable public error envelope; hides internal 5xx details and preserves safe domain error codes.
+- `api-exception.filter.spec.ts` — Error envelope and information-disclosure tests.
+- `metrics.controller.ts` — Protected scrape endpoint.
 - `metrics.interceptor.ts` — HTTP request duration and status instrumentation.
-- `metrics.module.ts` — global metrics provider and interceptor registration.
-- `metrics.service.ts` — bounded in-process counters and histograms.
-- `metrics.service.spec.ts` — metrics behavior tests.
+- `metrics.module.ts` — Global metrics provider and interceptor registration.
+- `metrics.service.ts` — Bounded in-process counters and histograms.
 - `request-context.middleware.ts` — `x-request-id` correlation and privacy-safe HTTP access logs.
-- `request-context.middleware.spec.ts` — request-id acceptance tests.
+- `request-context.middleware.spec.ts` — Request-id acceptance tests.
 
-Socket connect/disconnect correlation lives on `MusicGateway` (privacy-safe `socketId` JSON logs + `connect`/`disconnect` metrics). Operational baselines: `docs/operations/observability-baseline.md`, `docs/operations/alerting.md`.
+Socket connect/disconnect correlation lives on `MusicGateway`. Operational baselines: `docs/operations/observability-baseline.md`, `docs/operations/alerting.md`.
 
 ## Limitations
 

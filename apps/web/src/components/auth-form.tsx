@@ -9,6 +9,10 @@ import { AuthLayout } from "./auth-layout";
 import { Button } from "./ui/button";
 import { Input } from "./ui/input";
 import { Label } from "./ui/label";
+import { ApiRequestError, getUserErrorMessage, readApiResponse } from "@/lib/api-errors";
+import { fetchWithTimeout } from "@/lib/auth-session";
+
+type AuthResult = { accessToken: string; user: { id: string; email: string; profile: { displayName: string; avatarUrl: string | null } | null } };
 
 export function AuthForm({ mode }: { mode: "login" | "register" }) {
   const router = useRouter();
@@ -51,22 +55,21 @@ export function AuthForm({ mode }: { mode: "login" | "register" }) {
 
     setSubmitting(true);
     try {
-      const response = await fetch(`/api/bff/auth/${mode}`, {
+      const response = await fetchWithTimeout(`/api/bff/auth/${mode}`, {
         method: "POST",
         credentials: "same-origin",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ email: email.trim(), password, ...(isRegister ? { displayName: displayName.trim() } : {}) }),
       });
-      const result = await response.json();
-      if (!response.ok) {
-        setError(Array.isArray(result.message) ? result.message.join(" ") : result.message ?? "Something went wrong. Please try again.");
-        return;
+      const result = await readApiResponse<AuthResult>(response);
+      if (!result?.accessToken || !result.user) {
+        throw new ApiRequestError("We couldn't complete sign in. Please try again.", { code: "INVALID_AUTH_RESPONSE" });
       }
       setSession(result.accessToken, result.user);
       const next = new URLSearchParams(window.location.search).get("next");
       router.replace(next?.startsWith("/") && !next.startsWith("//") ? next : "/");
-    } catch {
-      setError("Could not connect to Orpheo. Check that the API is running.");
+    } catch (cause) {
+      setError(getUserErrorMessage(cause, "We couldn't sign you in. Please try again."));
     } finally {
       setSubmitting(false);
     }

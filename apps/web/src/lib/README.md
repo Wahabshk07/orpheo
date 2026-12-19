@@ -4,13 +4,14 @@
 
 ## Purpose
 
-Auth session and API helpers. Keep browser/server boundaries explicit.
+Browser-safe API, auth-session and server BFF helpers. Keep browser/server boundaries explicit.
 
 ## Files
 
-- `auth-session.ts` — Implementation/configuration; read with its owning feature.
-- `bff-auth.ts` — Implementation/configuration; read with its owning feature.
-- `rooms-api.ts` — Implementation/configuration; read with its owning feature.
+- `api-errors.ts` — Normalizes API responses and exposes safe, user-facing request errors.
+- `auth-session.ts` — In-memory access-token session, single-flight refresh and bounded authenticated requests.
+- `bff-auth.ts` — Server-side auth proxy and HttpOnly refresh-cookie handling.
+- `rooms-api.ts` — Authenticated room API client.
 
 ## Safe change workflow
 

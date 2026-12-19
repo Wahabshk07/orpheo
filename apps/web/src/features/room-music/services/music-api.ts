@@ -1,4 +1,5 @@
 import { authenticatedFetch } from "@/lib/auth-session";
+import { readApiResponse } from "@/lib/api-errors";
 import type { MusicTrack } from "../types";
 
 const API =
@@ -9,10 +10,7 @@ const API =
 
 const SEARCH_CACHE_TTL = 30_000;
 const EMPTY_SEARCH_CACHE_TTL = 5_000;
-const searchCache = new Map<
-  string,
-  { expiresAt: number; tracks: MusicTrack[] }
->();
+const searchCache = new Map<string, { expiresAt: number; tracks: MusicTrack[] }>();
 const pendingSearches = new Map<string, Promise<MusicTrack[]>>();
 
 export function clearMusicSearchCache(): void {
@@ -20,50 +18,36 @@ export function clearMusicSearchCache(): void {
 }
 
 export function createMusicApiClient(accessToken: string | null) {
-  async function request<T>(
-    path: string,
-    init: RequestInit = {},
-  ): Promise<T> {
-    if (!accessToken) {
-      throw new Error("Please sign in to use the room music library.");
-    }
+  async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
+    if (!accessToken) throw new Error("Please sign in to use the room music library.");
 
+    const headers = new Headers(init.headers);
     const response = await authenticatedFetch(
       `${API}/api/v1/${path}`,
       {
         ...init,
-        headers: {
-          Authorization: `Bearer ${accessToken}`,
-          ...(init.headers ?? {}),
-        },
+        headers,
         credentials: "omit",
         cache: "no-store",
       },
       accessToken,
     );
-    const body = await response.json().catch(() => null);
-
-    if (!response.ok) {
-      throw new Error(body?.message ?? "The request could not be completed.");
-    }
-
-    return body as T;
+    return readApiResponse<T>(response);
   }
 
   async function fetchTracks(search: string): Promise<MusicTrack[]> {
     if (!accessToken) return [];
 
-    const key = `${accessToken}:${search.trim().toLowerCase()}`;
+    const query = search.trim();
+    const key = `${accessToken}:${query.toLowerCase()}`;
     const cached = searchCache.get(key);
-    if (cached && cached.expiresAt > Date.now()) {
-      return cached.tracks;
-    }
+    if (cached && cached.expiresAt > Date.now()) return cached.tracks;
 
     const pending = pendingSearches.get(key);
     if (pending) return pending;
 
     const requestPromise = request<MusicTrack[]>(
-      `music/tracks?q=${encodeURIComponent(search)}&limit=50`,
+      `music/tracks?q=${encodeURIComponent(query)}&limit=50`,
     )
       .then((tracks) => {
         searchCache.set(key, {

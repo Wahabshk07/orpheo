@@ -7,6 +7,10 @@ import { AuthLayout } from "@/components/auth-layout";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { fetchWithTimeout } from "@/lib/auth-session";
+import { getUserErrorMessage, readApiResponse } from "@/lib/api-errors";
+
+type Confirmation = { message: string };
 
 export default function ForgotPasswordPage() {
   const [email, setEmail] = useState("");
@@ -16,20 +20,20 @@ export default function ForgotPasswordPage() {
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (loading) return;
     setError("");
     setMessage("");
     setLoading(true);
     try {
-      const response = await fetch("/api/bff/auth/forgot-password", {
+      const response = await fetchWithTimeout("/api/bff/auth/forgot-password", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ email: email.trim() }),
       });
-      const result = await response.json();
-      if (!response.ok) throw new Error(result.message ?? "Unable to process request.");
-      setMessage(result.message);
+      const result = await readApiResponse<Confirmation>(response);
+      setMessage(result?.message ?? "If an account exists for that email, a reset link has been sent.");
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Please try again.");
+      setError(getUserErrorMessage(cause, "We couldn't process your request. Please try again."));
     } finally {
       setLoading(false);
     }
