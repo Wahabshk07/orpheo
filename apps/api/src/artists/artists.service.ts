@@ -1,4 +1,4 @@
-import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { ArtistApplicationStatus, UserRole } from '@prisma/client';
 import { PrismaService } from '../database/prisma.service';
 import { ReviewArtistApplicationDto } from './dto/review-artist-application.dto';
@@ -18,32 +18,86 @@ export class ArtistsService {
       where: status ? { status: status as ArtistApplicationStatus } : { status: { in: ['PENDING_REVIEW', 'INFORMATION_REQUESTED'] } },
       orderBy: { submittedAt: 'asc' },
       select: { id: true, status: true, submittedAt: true, reviewedAt: true, operatorNote: true,
+        reviews: { orderBy: { createdAt: 'desc' }, take: 5, select: { action: true, note: true, createdAt: true } },
         user: { select: { id: true, email: true, profile: { select: { displayName: true } }, artistProfile: true } } },
     });
   }
 
+  async getMyApplication(userId: string) {
+    const application = await this.prisma.artistApplication.findUnique({
+      where: { userId },
+      select: {
+        id: true, status: true, submittedAt: true, operatorNote: true,
+        reviews: { orderBy: { createdAt: 'asc' }, select: { action: true, note: true, createdAt: true } },
+      },
+    });
+    if (!application) throw new NotFoundException('Artist application not found');
+    return application;
+  }
+
+  async respondToInformationRequest(userId: string, message: string) {
+    const application = await this.prisma.artistApplication.findUnique({
+      where: { userId }, select: { id: true, status: true },
+    });
+    if (!application) throw new NotFoundException('Artist application not found');
+    if (application.status !== 'INFORMATION_REQUESTED') {
+      throw new ConflictException('There is no open information request for this application.');
+    }
+    const note = message.trim();
+    if (note.length < 3) throw new BadRequestException('Please provide a little more detail in your response.');
+    return this.prisma.$transaction(async (tx) => {
+      const claimed = await tx.artistApplication.updateMany({
+        where: { id: application.id, status: 'INFORMATION_REQUESTED' },
+        data: { status: 'PENDING_REVIEW', reviewedAt: null, reviewedById: null },
+      });
+      if (claimed.count !== 1) throw new ConflictException('This application has already been updated. Refresh and try again.');
+      await tx.artistReview.create({
+        data: { applicationId: application.id, reviewerId: userId, action: 'ARTIST_RESPONSE', note },
+      });
+      return { id: application.id, status: 'PENDING_REVIEW' as const };
+    });
+  }
+
   async reviewApplication(applicationId: string, reviewerId: string, dto: ReviewArtistApplicationDto) {
-    const application = await this.prisma.artistApplication.findUnique({ where: { id: applicationId }, select: { id: true, userId: true, status: true } });
+    const application = await this.prisma.artistApplication.findUnique({
+      where: { id: applicationId }, select: { id: true, userId: true, status: true },
+    });
     if (!application) throw new NotFoundException('Artist application not found');
     if (application.userId === reviewerId) throw new ForbiddenException('You cannot review your own artist application');
-    if (application.status === 'REJECTED') throw new BadRequestException('Rejected applications cannot be changed');
+
+    const transitions: Record<ArtistApplicationStatus, ReviewArtistApplicationDto['action'][]> = {
+      PENDING_REVIEW: ['APPROVE', 'REJECT', 'REQUEST_INFORMATION'],
+      INFORMATION_REQUESTED: ['APPROVE', 'REJECT', 'REQUEST_INFORMATION'],
+      APPROVED: ['SUSPEND'],
+      REJECTED: [],
+      SUSPENDED: ['RESTORE'],
+    };
+    if (!transitions[application.status].includes(dto.action)) {
+      throw new BadRequestException('This action is not valid for the current application status.');
+    }
     const nextStatus: ArtistApplicationStatus = {
       APPROVE: 'APPROVED', REJECT: 'REJECTED', REQUEST_INFORMATION: 'INFORMATION_REQUESTED',
       SUSPEND: 'SUSPENDED', RESTORE: 'APPROVED',
     }[dto.action] as ArtistApplicationStatus;
-    if ((dto.action === 'SUSPEND' && application.status !== 'APPROVED') || (dto.action === 'RESTORE' && application.status !== 'SUSPENDED')) {
-      throw new BadRequestException('This action is not valid for the current application status');
-    }
+    const note = dto.note?.trim() || null;
+
     return this.prisma.$transaction(async (tx) => {
-      const updated = await tx.artistApplication.update({ where: { id: applicationId }, data: {
-        status: nextStatus, reviewedAt: new Date(), reviewedById: reviewerId, operatorNote: dto.note?.trim() || null,
-      } });
-      await tx.artistReview.create({ data: { applicationId, reviewerId, action: dto.action, note: dto.note?.trim() || null } });
+      const claimed = await tx.artistApplication.updateMany({
+        where: { id: applicationId, status: application.status },
+        data: { status: nextStatus, reviewedAt: new Date(), reviewedById: reviewerId, operatorNote: note },
+      });
+      if (claimed.count !== 1) {
+        throw new ConflictException('Another operator has already updated this application. Refresh the queue and try again.');
+      }
+      const updated = await tx.artistApplication.findUniqueOrThrow({
+        where: { id: applicationId }, select: { id: true, status: true, reviewedAt: true },
+      });
+      await tx.artistReview.create({ data: { applicationId, reviewerId, action: dto.action, note } });
       const user = await tx.user.findUniqueOrThrow({ where: { id: application.userId }, select: { roles: true } });
       const roles = new Set<UserRole>(user.roles);
       if (nextStatus === 'APPROVED') roles.add('ARTIST'); else roles.delete('ARTIST');
       await tx.user.update({ where: { id: application.userId }, data: { roles: { set: [...roles] } } });
-      return { id: updated.id, status: updated.status, reviewedAt: updated.reviewedAt };
+      return updated;
     });
   }
 }
