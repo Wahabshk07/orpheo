@@ -55,7 +55,7 @@ describe('AuthService', () => {
         emailVerifiedAt: new Date(), artistApplication: null, artistProfile: null,
       }), create: jest.fn() },
       artistProfile: { create: jest.fn().mockResolvedValue({}) },
-      artistApplication: { create: jest.fn().mockResolvedValue({ id: 'application-1' }) },
+      artistApplication: { create: jest.fn().mockResolvedValue({ status: 'PENDING_REVIEW' }) },
     };
     prisma.$transaction.mockImplementation((work: (client: typeof tx) => unknown) => work(tx));
 
@@ -135,7 +135,7 @@ describe('AuthService', () => {
       where: { id: 'token-1', usedAt: null, expiresAt: { gt: expect.any(Date) } },
     }));
     expect(tx.user.update).toHaveBeenCalledWith({ where: { id: 'artist-1' }, data: { emailVerifiedAt: expect.any(Date) } });
-    expect(tx.artistApplication.create).toHaveBeenCalledWith({ data: { userId: 'artist-1', status: 'PENDING_REVIEW' } });
+    expect(tx.artistApplication.create).toHaveBeenCalledWith({ data: { userId: 'artist-1', status: 'PENDING_REVIEW' }, select: { status: true } });
   });
 
   it('treats a replay after successful verification as idempotent without creating another application', async () => {
