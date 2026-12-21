@@ -74,6 +74,7 @@ export default function MusicStudioPage() {
         createTrack: () => ({ id: studio.uid("track"), name: `Track ${timeline.state.tracks.length + 1}` }),
         renderHeader: studio.trackStrip(engine, { recorder }),
         importAudio: async (files) => {
+          setError("");
           const accepted = files.filter((file) => file.size <= 100 * 1024 * 1024);
           if (accepted.length !== files.length) setError("Each audio file must be smaller than 100 MB.");
           const result = await studio.importAudioFiles(timeline, engine, accepted, {
@@ -108,6 +109,7 @@ export default function MusicStudioPage() {
         browser.destroy();
         mixer.destroy();
         recorder.destroy();
+        waveforms.destroy();
         timeline.destroy();
         engine.destroy();
         recorderRef.current = null;
