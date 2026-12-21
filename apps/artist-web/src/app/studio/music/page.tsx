@@ -223,7 +223,7 @@ export default function MusicStudioPage() {
           </div>
           <div ref={toolbarHost} style={{ minHeight: 48, marginTop: 8 }} />
           <div ref={timelineHost} style={{ minHeight: 480, height: "min(62vh, 760px)", overflow: "hidden", border: "1px solid var(--line)", borderRadius: 12, background: "#111318" }} />
-          <p className="muted" style={{ fontSize: 11, lineHeight: 1.7, marginTop: 12 }}>Experimental preview: projects and recordings currently stay in this browser session. Use the toolbar's project export to save a local copy. Private cloud projects, autosave and release publishing are separate implementation phases.</p>
+          <p className="muted" style={{ fontSize: 11, lineHeight: 1.7, marginTop: 12 }}>Experimental preview: projects and recordings currently stay in this browser session. Use the toolbar&apos;s project export to save a local copy. Private cloud projects, autosave and release publishing are separate implementation phases.</p>
         </section>
       </main>
     </div>
