@@ -70,6 +70,34 @@ describe('ArtistsService application review workflow', () => {
     expect(prisma.$transaction).not.toHaveBeenCalled();
   });
 
+  it('revokes active sessions when an approved artist is suspended', async () => {
+    const tx = {
+      artistApplication: {
+        updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+        findUniqueOrThrow: jest.fn().mockResolvedValue({ id: 'application-1', status: 'SUSPENDED', reviewedAt: new Date() }),
+      },
+      artistReview: { create: jest.fn().mockResolvedValue({}) },
+      user: {
+        findUniqueOrThrow: jest.fn().mockResolvedValue({ roles: ['LISTENER', 'ARTIST'] }),
+        update: jest.fn().mockResolvedValue({}),
+      },
+      authSession: { updateMany: jest.fn().mockResolvedValue({ count: 2 }) },
+    };
+    prisma.artistApplication.findUnique.mockResolvedValue({ id: 'application-1', userId: 'artist-1', status: 'APPROVED' });
+    prisma.$transaction.mockImplementation((work: (client: typeof tx) => unknown) => work(tx));
+
+    await service.reviewApplication('application-1', 'operator-1', { action: 'SUSPEND' });
+
+    expect(tx.authSession.updateMany).toHaveBeenCalledWith({
+      where: { userId: 'artist-1', revokedAt: null },
+      data: { revokedAt: expect.any(Date) },
+    });
+    expect(tx.user.update).toHaveBeenCalledWith({
+      where: { id: 'artist-1' },
+      data: { roles: { set: ['LISTENER'] } },
+    });
+  });
+
   it('prevents an artist from reviewing their own application', async () => {
     prisma.artistApplication.findUnique.mockResolvedValue({ id: 'application-1', userId: 'operator-1', status: 'PENDING_REVIEW' });
     await expect(service.reviewApplication('application-1', 'operator-1', { action: 'APPROVE' }))
