@@ -232,6 +232,43 @@ describe('Authentication HTTP flow (integration)', () => {
       .expect(({ body }) => {
         expect(body.some((application: { id: string; status: string }) => application.id === applicationId && application.status === 'PENDING_REVIEW')).toBe(true);
       });
+
+    await request(server!)
+      .patch(`/api/v1/artists/operator/applications/${applicationId}/review`)
+      .set('Authorization', `Bearer ${operatorToken}`)
+      .send({ action: 'APPROVE' })
+      .expect(200)
+      .expect(({ body }) => expect(body.status).toBe('APPROVED'));
+
+    await request(server!)
+      .get('/api/v1/artists/me')
+      .set('Authorization', `Bearer ${applicantToken}`)
+      .expect(200);
+
+    await request(server!)
+      .patch(`/api/v1/artists/operator/applications/${applicationId}/review`)
+      .set('Authorization', `Bearer ${operatorToken}`)
+      .send({ action: 'SUSPEND' })
+      .expect(200)
+      .expect(({ body }) => expect(body.status).toBe('SUSPENDED'));
+
+    await request(server!)
+      .get('/api/v1/artists/me')
+      .set('Authorization', `Bearer ${applicantToken}`)
+      .expect(401);
+
+    const suspendedLogin = await request(server!)
+      .post('/api/v1/artists/portal/login')
+      .set('Origin', origin)
+      .send({ email: artistEmail, password })
+      .expect(201);
+    expect(suspendedLogin.body.portalRole).toBe('APPLICANT');
+
+    await request(server!)
+      .get('/api/v1/artists/portal/application')
+      .set('Authorization', `Bearer ${suspendedLogin.body.accessToken}`)
+      .expect(200)
+      .expect(({ body }) => expect(body.status).toBe('SUSPENDED'));
   });
 
 });
