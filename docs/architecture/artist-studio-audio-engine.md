@@ -29,15 +29,15 @@ The DAW engine must run in the artist's browser and its assets must be served by
 
 | Candidate | License / evidence | Fit | Risks / decision |
 |---|---|---|---|
-| [Toneflix Studio](https://github.com/toneflix/studio) | MIT. Modular packages for timeline, waveform cache, audio engine, recorder, controls, plugin rack and project exchange. README documents recording, mixer, automation, MIDI and WAV mixdown. | Best feature coverage and a plain-data engine that can be embedded in a custom portal UI. | Very young/small upstream project (1 GitHub star at review), so upstream maintenance and API stability are risks. Upstream currently asks for Node >=22.18 and pnpm 12.16.1; Orpheo currently uses pnpm 10.24.0. Must run a compatibility spike, pin versions and verify browser support before adoption. |
+| [Toneflix Studio](https://github.com/toneflix/studio) | MIT. Modular packages for timeline, waveform cache, audio engine, recorder, controls, plugin rack and project exchange. README documents recording, mixer, automation, MIDI and WAV mixdown. | Best feature coverage and a plain-data engine that can be embedded in a custom portal UI. The published `@toneflix/studio` package is MIT-licensed and bundles its modular `@toneflix/studio-*` packages; its API covers timeline, recording, mixer, effects, instruments, MIDI, WAM plugins and WAV mixdown. | Very young/small upstream project (1 GitHub star at review), so upstream maintenance and API stability are risks. The package declares Node >=22.18; Orpheo's CI uses Node 22, so verify the exact CI minor version. The upstream monorepo uses pnpm 12.16.1 for its own development, but consumers do not need to adopt that package manager. Check package tarball, transitive dependencies, bundle size and npm publication before adoption. |
 | [Waveform Playlist](https://github.com/naomiaro/waveform-playlist) | MIT. Established project with multitrack waveforms, recording, clip editing, effects and WAV export. | Strong fallback with a React 19 integration path and broader project history. | More UI/component-oriented; confirm exact editing, persistence, project interchange and extension points against Orpheo's requirements. Its current README distinguishes stable and prerelease lines; do not accidentally mix package tags. |
 | [SoundCraft](https://github.com/soundcraft-desktop/soundcraft) | Public open-source DAW with a browser build; license and embedding surface must be checked at the exact revision selected. | Potential longer-term option for a fuller workstation. | Treat as a separate product/runtime until its browser embed API, deployment size, sandboxing and license are verified. Not the first integration target. |
 
 ### Provisional direction
 
-Run a thin integration spike with Toneflix Studio first because its documented API is designed to embed a framework-independent editor and it covers recording, multitrack editing, mixer, plugins and mixdown. Do not merge it as a production dependency until all of the following pass:
+Run a thin integration spike with Toneflix Studio first because its published `@toneflix/studio` package is framework-independent and covers recording, multitrack editing, instruments/MIDI, mixer, plugins and mixdown. The upstream root repository is marked private, but the studio package manifest is separately publishable; consume the released npm package rather than depending on the upstream monorepo's pnpm workspace. Do not merge it as a production dependency until all of the following pass:
 
-- Install and build inside this exact pnpm workspace without upgrading the monorepo package manager or destabilizing the lockfile.
+- Install the published package and build inside this exact pnpm 10 workspace without upgrading the monorepo package manager or destabilizing the lockfile.
 - Render in the Artist Portal under Next.js client-only boundaries (no server-side access to `window`, audio devices or AudioContext).
 - Record, import, edit, save, reload and export a short test session in Chromium and Firefox.
 - Confirm browser permission-denied, device-disconnect, tab-suspend and memory-pressure behavior.
@@ -107,6 +107,8 @@ Do not add these models until the engine spike establishes the project-state for
 ## Source references reviewed
 
 - Toneflix Studio repository and MIT license: https://github.com/toneflix/studio
+- Toneflix published package manifest: https://github.com/toneflix/studio/blob/main/packages/studio/package.json
 - Waveform Playlist repository and MIT license: https://github.com/naomiaro/waveform-playlist
+- Waveform Playlist browser package manifest and React 19 peer requirements: https://github.com/naomiaro/waveform-playlist/blob/main/packages/browser/package.json
 - pitchpin repository and MIT license: https://github.com/isndotbiz/pitchpin
 - Open Auto Pitch project and GPL-3.0-or-later license: https://hamelatoire-plugins.github.io/open-auto-pitch/
