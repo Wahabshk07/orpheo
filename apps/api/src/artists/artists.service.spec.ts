@@ -62,6 +62,14 @@ describe('ArtistsService application review workflow', () => {
     expect(prisma.$transaction).not.toHaveBeenCalled();
   });
 
+  it('requires an applicant response before another information request can be issued', async () => {
+    prisma.artistApplication.findUnique.mockResolvedValue({ id: 'application-1', userId: 'artist-1', status: 'INFORMATION_REQUESTED' });
+    await expect(service.reviewApplication('application-1', 'operator-1', {
+      action: 'REQUEST_INFORMATION', note: 'Please provide another document.',
+    })).rejects.toBeInstanceOf(BadRequestException);
+    expect(prisma.$transaction).not.toHaveBeenCalled();
+  });
+
   it('prevents an artist from reviewing their own application', async () => {
     prisma.artistApplication.findUnique.mockResolvedValue({ id: 'application-1', userId: 'operator-1', status: 'PENDING_REVIEW' });
     await expect(service.reviewApplication('application-1', 'operator-1', { action: 'APPROVE' }))
