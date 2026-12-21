@@ -139,13 +139,15 @@ export default function OperatorPage() {
                   </div>
                   {(application.status === "PENDING_REVIEW" || application.status === "INFORMATION_REQUESTED") && (
                     <>
+{application.status === "PENDING_REVIEW" && (
                       <div className="field" style={{ marginTop: 18 }}>
                         <label htmlFor={`note-${application.id}`}>Note for the artist (required when requesting information)</label>
                         <textarea id={`note-${application.id}`} value={notes[application.id] ?? ""} onChange={(event) => setNotes((current) => ({ ...current, [application.id]: event.target.value }))} maxLength={2000} placeholder="Explain what information is needed…" />
                       </div>
+                      )}
                       <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 12 }}>
                         <button className="primary" disabled={!!busy} onClick={() => void review(application.id, "APPROVE")}>{busy === application.id + "APPROVE" ? "Approving…" : "Approve artist"}</button>
-                        <button className="secondary" disabled={!!busy || (notes[application.id] ?? "").trim().length < 3} onClick={() => void review(application.id, "REQUEST_INFORMATION", notes[application.id])}>Request information</button>
+                        {application.status === "PENDING_REVIEW" && <button className="secondary" disabled={!!busy || (notes[application.id] ?? "").trim().length < 3} onClick={() => void review(application.id, "REQUEST_INFORMATION", notes[application.id])}>Request information</button>}
                         <button className="secondary" disabled={!!busy} onClick={() => void review(application.id, "REJECT")}>Reject</button>
                       </div>
                     </>
