@@ -23,7 +23,8 @@ The DAW engine must run in the artist's browser and its assets must be served by
 - The API is NestJS with Prisma/PostgreSQL. Existing `MusicTrack` storage metadata is for catalogue/room playback; it is not a DAW project model.
 - Artist authorization already exists at the API boundary. New project, media and render endpoints must enforce artist access and resource ownership on every request.
 - The current Artist Studio overview still labels music management and analytics as future work.
-- The root build has a separate artist-web build target; dependencies must be compatible with the existing workspace and CI.
+- The current `MusicStorageService` writes files to local `MUSIC_STORAGE_DIR` (default `.data/music`). That is not durable on an ephemeral container unless a persistent volume is attached; DAW assets must move behind a storage adapter before production.
+- The root CI currently builds API and listener web Docker images; the Artist Portal needs its own build and browser E2E coverage before production rollout.
 
 ## Engine candidates
 
@@ -47,6 +48,10 @@ Do not merge the DAW package as a production dependency until all of the followi
 - Confirm project state is serializable and stable enough for versioned persistence.
 
 If it fails any hard gate, evaluate Waveform Playlist's stable package line as the fallback. Do not fork or copy an entire DAW before a package-level spike proves necessary.
+
+## Offline render worker
+
+The API should enqueue expensive operations instead of rendering audio in HTTP handlers. Phase 19 evaluates a Redis-backed queue (BullMQ is a candidate for the Node API) and an isolated Python worker for pitchpin. Jobs must be idempotent, cancellable, resource-bounded and recoverable after restarts. Keep original assets immutable and record source checksum, parameters and DSP/worker version for every derived asset.
 
 ## Vocal tuning and effects
 
@@ -80,6 +85,10 @@ Artist browser
 ```
 
 The API stores metadata and authorization; it should not proxy large audio streams. Uploads use short-lived signed URLs, checksums, size/type/duration validation, quotas and private-by-default object keys. Never trust a client-supplied storage key or project ID without checking ownership.
+
+### Self-hosted storage candidate
+
+[SeaweedFS](https://github.com/seaweedfs/seaweedfs) is the leading storage candidate: Apache-2.0, self-hosted and S3-compatible, with presigned URLs, multipart uploads, checksums, lifecycle/versioning, bucket policies and encryption options. Use its S3 gateway behind a storage adapter, not SeaweedFS-specific APIs in the artist domain. Keep local filesystem storage for development/tests only. The service needs persistent volumes, backups and restore drills; a single-node deployment is not automatically highly available.
 
 ## Data model to design before migrations
 
@@ -115,6 +124,7 @@ Do not add these models until the engine spike establishes the project-state for
 - Toneflix Studio curated WAM package and self-host `base` option: https://github.com/toneflix/studio/blob/main/packages/wams/README.md
 - openDAW repository and AGPL-3.0 license: https://github.com/andremichelle/openDAW
 - pitchpin repository and MIT license: https://github.com/isndotbiz/pitchpin
+- SeaweedFS repository and Apache-2.0 license: https://github.com/seaweedfs/seaweedfs
 - Toneflix published package manifest: https://github.com/toneflix/studio/blob/main/packages/studio/package.json
 - Waveform Playlist repository and MIT license: https://github.com/naomiaro/waveform-playlist
 - Waveform Playlist browser package manifest and React 19 peer requirements: https://github.com/naomiaro/waveform-playlist/blob/main/packages/browser/package.json
