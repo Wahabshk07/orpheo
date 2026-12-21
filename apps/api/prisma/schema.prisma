@@ -322,6 +322,5 @@ model ArtistEmailVerificationToken {
   createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
 
   @@index([expiresAt])
-  @@index([expiresAt])
   @@map("artist_email_verification_tokens")
 }
