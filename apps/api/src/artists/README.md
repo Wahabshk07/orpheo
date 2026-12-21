@@ -5,7 +5,7 @@
 - Cookie name for portal refresh sessions is `orpheo_artist_refresh` (HttpOnly, path `/api/v1/artists/portal`).
 - Existing listener roles are preserved. Registration never grants the ARTIST role.
 - `POST /api/v1/artists/portal/login` only issues a session to an approved artist, an operator or an admin. Pending, rejected, suspended and ordinary listener accounts are denied.
-- `POST /api/v1/artists/portal/refresh` rechecks the current database authorization state before rotating a refresh session. Pending and information-requested applicants receive a restricted `APPLICANT` portal role so they can check status and respond; they do not receive artist access.
+- `POST /api/v1/artists/portal/refresh` rechecks the current database authorization state before rotating a refresh session. Applicants receive a restricted `APPLICANT` portal role so they can check pending, rejected or suspended outcomes and respond to an open information request; they do not receive artist access.
 - `GET /api/v1/artists/me` requires an active session and either an approved artist application plus ARTIST role, or ADMIN role.
 
 ## Operator workflow
