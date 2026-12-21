@@ -97,6 +97,12 @@ export class ArtistsService {
       const roles = new Set<UserRole>(user.roles);
       if (nextStatus === 'APPROVED') roles.add('ARTIST'); else roles.delete('ARTIST');
       await tx.user.update({ where: { id: application.userId }, data: { roles: { set: [...roles] } } });
+      if (nextStatus === 'REJECTED' || nextStatus === 'SUSPENDED') {
+        await tx.authSession.updateMany({
+          where: { userId: application.userId, revokedAt: null },
+          data: { revokedAt: new Date() },
+        });
+      }
       return updated;
     });
   }
