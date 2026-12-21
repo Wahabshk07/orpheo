@@ -78,10 +78,19 @@ export class AuthService {
     if (recent) return;
     const token = randomBytes(32).toString('base64url');
     const expiresAt = new Date(Date.now() + ARTIST_EMAIL_TOKEN_MINUTES * 60 * 1000);
-    await this.prisma.artistEmailVerificationToken.deleteMany({ where: { userId } });
-    await this.prisma.artistEmailVerificationToken.create({
-      data: { userId, tokenHash: this.hashToken(token), expiresAt },
+    const tokenHash = this.hashToken(token);
+    const rotated = await this.prisma.artistEmailVerificationToken.updateMany({
+      where: { userId, createdAt: { lte: new Date(Date.now() - 60_000) } },
+      data: { tokenHash, expiresAt, usedAt: null, createdAt: new Date() },
     });
+    if (rotated.count === 0) {
+      try {
+        await this.prisma.artistEmailVerificationToken.create({ data: { userId, tokenHash, expiresAt } });
+      } catch (error) {
+        if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') return;
+        throw error;
+      }
+    }
     const webUrl = this.config.get<string>('ARTIST_WEB_URL', this.config.get<string>('WEB_URL', 'http://localhost:3001')).replace(/\\/$/, '');
     try {
       await this.email.sendArtistEmailVerification(email, `${webUrl}/verify-email?token=${encodeURIComponent(token)}`);
