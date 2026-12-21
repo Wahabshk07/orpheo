@@ -4,9 +4,10 @@ import { createReadStream, promises as fs } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import type { ReadStream } from 'node:fs';
+import { MusicStoragePort } from './music-storage.port';
 
 @Injectable()
-export class MusicStorageService implements OnModuleInit {
+export class MusicStorageService implements OnModuleInit, MusicStoragePort {
   private root = '';
 
   constructor(private readonly config: ConfigService) {}
