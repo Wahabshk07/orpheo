@@ -55,10 +55,10 @@ export default function RegisterPage() {
       <main style={{ maxWidth: 600, margin: "10vh auto", padding: "0 22px" }}>
         <Link href="/" className="artist-brand">orpheo</Link>
         <section className="panel" style={{ marginTop: 48, padding: 28 }}>
-          <div className="eyebrow">APPLICATION SUBMITTED</div>
-          <h1 className="display" style={{ fontSize: 42, margin: "12px 0" }}>You’re on your way.</h1>
+          <div className="eyebrow">CHECK YOUR EMAIL</div>
+          <h1 className="display" style={{ fontSize: 42, margin: "12px 0" }}>Verify your email address.</h1>
           <p className="muted" style={{ fontSize: 14, lineHeight: 1.8 }}>
-            Your artist application has been received. Sign in with the email and password you just used to follow its status and respond if the Orpheo team requests more information.
+            We’ve sent a verification link to your email address. Confirm your email to submit your artist application for review. You can then sign in to follow its status.
           </p>
           <Link href="/login" className="primary" style={{ display: "inline-flex", marginTop: 18 }}>Continue to sign in</Link>
         </section>
