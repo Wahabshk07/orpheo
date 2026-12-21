@@ -7,6 +7,7 @@ const environmentSchema = z.object({
   SOCKET_IO_ADAPTER: z.enum(['redis']).default('redis'),
   METRICS_TOKEN: z.string().min(32).optional(),
   WEB_URL: z.string().url().default('http://localhost:3000'),
+  ARTIST_WEB_URL: z.string().url().default('http://localhost:3001'),
   CORS_ORIGINS: z.string().optional().refine(
     (value) => !value || value.split(',').every((origin) => z.string().url().safeParse(origin.trim()).success),
     'CORS_ORIGINS must be a comma-separated list of valid URLs',
