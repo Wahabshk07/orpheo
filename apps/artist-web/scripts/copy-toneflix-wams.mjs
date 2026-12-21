@@ -1,12 +1,11 @@
-import { createRequire } from "node:module";
-import { cp, mkdir, rm } from "node:fs/promises";
+import { cp, mkdir, realpath, rm } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 
-const require = createRequire(import.meta.url);
-const studioEntry = require.resolve("@toneflix/studio");
-const studioRequire = createRequire(studioEntry);
-const wamsEntry = studioRequire.resolve("@toneflix/studio-wams");
-const source = resolve(dirname(wamsEntry), "..", "plugins");
+const studioEntry = fileURLToPath(import.meta.resolve("@toneflix/studio"));
+const studioRoot = resolve(dirname(studioEntry), "..");
+const wamsRoot = await realpath(resolve(studioRoot, "node_modules", "@toneflix", "studio-wams"));
+const source = resolve(wamsRoot, "plugins");
 const destination = resolve(process.cwd(), "public", "studio-wams");
 
 await rm(destination, { recursive: true, force: true });
