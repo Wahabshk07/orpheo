@@ -8,6 +8,7 @@ import type { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import { AppModule } from '../app.module';
 import { PrismaService } from '../database/prisma.service';
+import { EmailService } from './email.service';
 
 function firstSetCookie(raw: string | string[] | undefined) {
   const header = Array.isArray(raw) ? raw[0] : raw;
@@ -20,9 +21,12 @@ describe('Authentication HTTP flow (integration)', () => {
   let server: ReturnType<INestApplication['getHttpServer']> | undefined;
   let prisma: PrismaService | undefined;
   const cleanupEmails: string[] = [];
+  let verificationUrl = '';
+  let sendVerificationSpy: jest.SpyInstance;
   const origin = process.env.WEB_URL ?? 'http://localhost:3000';
 
   beforeAll(async () => {
+    sendVerificationSpy = jest.spyOn(EmailService.prototype, 'sendArtistEmailVerification').mockImplementation(async (_to, url) => { verificationUrl = url; });
     app = await NestFactory.create(AppModule, { logger: ['error', 'warn'] });
     app.setGlobalPrefix('api/v1');
     app.use(cookieParser());
@@ -44,6 +48,7 @@ describe('Authentication HTTP flow (integration)', () => {
     if (prisma && cleanupEmails.length) {
       await prisma.user.deleteMany({ where: { email: { in: cleanupEmails } } });
     }
+    sendVerificationSpy?.mockRestore();
     await app?.close();
   });
 
@@ -153,8 +158,21 @@ describe('Authentication HTTP flow (integration)', () => {
         genres: ['Pop'],
       })
       .expect(201);
-    expect(registration.body.status).toBe('PENDING_REVIEW');
-    const applicationId = registration.body.applicationId as string;
+    expect(registration.body.status).toBe('EMAIL_VERIFICATION_REQUIRED');
+    expect(registration.body).not.toHaveProperty('applicationId');
+    const verificationToken = new URL(verificationUrl).searchParams.get('token');
+    expect(verificationToken).toEqual(expect.any(String));
+    await request(server!)
+      .post('/api/v1/artists/portal/verify-email')
+      .set('Origin', origin)
+      .send({ token: verificationToken })
+      .expect(201)
+      .expect(({ body }) => expect(body).toEqual({ verified: true, status: 'PENDING_REVIEW' }));
+    const application = await prisma!.artistApplication.findUniqueOrThrow({
+      where: { userId: (await prisma!.user.findUniqueOrThrow({ where: { email: artistEmail }, select: { id: true } })).id },
+      select: { id: true },
+    });
+    const applicationId = application.id;
 
     const applicantLogin = await request(server!)
       .post('/api/v1/artists/portal/login')
