@@ -145,7 +145,11 @@ export class AuthService {
         artistApplication: { select: { id: true } }, artistProfile: { select: { id: true } } },
     });
     if (!user || user.status !== UserStatus.ACTIVE || user.emailVerifiedAt || user.artistApplication || !user.artistProfile) return;
-    await this.sendArtistEmailVerification(user.id, user.email);
+    try {
+      await this.sendArtistEmailVerification(user.id, user.email);
+    } catch (error) {
+      this.logger.warn('Artist verification resend could not be delivered', error instanceof Error ? error.message : undefined);
+    }
   }
 
   async verifyArtistEmail(token: string) {
