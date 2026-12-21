@@ -151,27 +151,48 @@ export class AuthService {
   async verifyArtistEmail(token: string) {
     const now = new Date();
     const tokenHash = this.hashToken(token);
-    await this.prisma.$transaction(async (tx) => {
+    return this.prisma.$transaction(async (tx) => {
       const record = await tx.artistEmailVerificationToken.findUnique({ where: { tokenHash } });
-      if (!record || record.usedAt || record.expiresAt <= now) {
+      if (!record) throw new UnauthorizedException('This verification link is invalid or has expired. Request a new one.');
+      const alreadyVerified = async () => {
+        const user = await tx.user.findUnique({
+          where: { id: record.userId },
+          select: { emailVerifiedAt: true, artistApplication: { select: { status: true } } },
+        });
+        return user?.emailVerifiedAt && user.artistApplication
+          ? { verified: true as const, status: user.artistApplication.status }
+          : null;
+      };
+      if (record.usedAt) {
+        const result = await alreadyVerified();
+        if (result) return result;
         throw new UnauthorizedException('This verification link is invalid or has expired. Request a new one.');
       }
+      if (record.expiresAt <= now) throw new UnauthorizedException('This verification link is invalid or has expired. Request a new one.');
       const claimed = await tx.artistEmailVerificationToken.updateMany({
         where: { id: record.id, usedAt: null, expiresAt: { gt: now } },
         data: { usedAt: now },
       });
-      if (claimed.count !== 1) throw new UnauthorizedException('This verification link is invalid or has expired. Request a new one.');
+      if (claimed.count !== 1) {
+        const result = await alreadyVerified();
+        if (result) return result;
+        throw new UnauthorizedException('This verification link is invalid or has expired. Request a new one.');
+      }
       const user = await tx.user.findUniqueOrThrow({
         where: { id: record.userId },
-        select: { emailVerifiedAt: true, artistApplication: { select: { id: true } }, artistProfile: { select: { id: true } } },
+        select: { emailVerifiedAt: true, artistApplication: { select: { id: true, status: true } }, artistProfile: { select: { id: true } } },
       });
       if (!user.emailVerifiedAt) await tx.user.update({ where: { id: record.userId }, data: { emailVerifiedAt: now } });
+      let status = user.artistApplication?.status;
       if (user.artistProfile && !user.artistApplication) {
-        await tx.artistApplication.create({ data: { userId: record.userId, status: 'PENDING_REVIEW' } });
+        const application = await tx.artistApplication.create({
+          data: { userId: record.userId, status: 'PENDING_REVIEW' }, select: { status: true },
+        });
+        status = application.status;
       }
       await tx.artistEmailVerificationToken.deleteMany({ where: { userId: record.userId, id: { not: record.id } } });
+      return { verified: true as const, status: status ?? 'VERIFIED' as const };
     });
-    return { verified: true, status: 'PENDING_REVIEW' as const };
   }
 
   private async resolveArtistPortalRole(userId: string): Promise<'ADMIN' | 'OPERATOR' | 'ARTIST' | 'APPLICANT'> {
