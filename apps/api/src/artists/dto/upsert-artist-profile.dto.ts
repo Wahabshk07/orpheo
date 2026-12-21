@@ -27,7 +27,7 @@ export class UpsertArtistProfileDto {
   @IsOptional() @IsUrl() @MaxLength(2048)
   spotifyUrl?: string;
 
-  @Transform(({ value }) => typeof value === 'string' ? value.trim() : value)
+  @Transform(({ value }) => typeof value === 'string' ? value.trim() || undefined : value)
   @IsOptional() @IsUrl() @MaxLength(2048)
   youtubeUrl?: string;
 }
