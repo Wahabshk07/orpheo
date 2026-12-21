@@ -1,4 +1,5 @@
 import { UnauthorizedException } from '@nestjs/common';
+import * as argon2 from 'argon2';
 import { AuthService } from './auth.service';
 
 describe('AuthService', () => {
@@ -16,6 +17,30 @@ describe('AuthService', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     service = new AuthService(prisma as never, jwt as never, email as never, config as never);
+  });
+
+  it('issues a restricted applicant session for an information-requested application', async () => {
+    const password = 'valid-applicant-password';
+    const user = {
+      id: 'applicant-1',
+      email: 'applicant@example.com',
+      passwordHash: await argon2.hash(password),
+      status: 'ACTIVE',
+      roles: ['LISTENER'],
+      artistApplication: { status: 'INFORMATION_REQUESTED' },
+    };
+    const expiresAt = new Date(Date.now() + 60_000);
+    prisma.user.findUnique.mockResolvedValue(user);
+    prisma.authSession.create.mockResolvedValue({ id: 'session-1', expiresAt });
+    prisma.user.findUniqueOrThrow.mockResolvedValue({
+      id: user.id, email: user.email, profile: { displayName: 'Applicant', avatarUrl: null },
+    });
+
+    const result = await service.loginArtistPortal({ email: user.email, password });
+
+    expect(result.portalRole).toBe('APPLICANT');
+    expect(result.accessToken).toBe('access-token');
+    expect(prisma.authSession.create).toHaveBeenCalled();
   });
 
   it('rejects refresh when the cookie is missing', async () => {

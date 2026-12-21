@@ -24,7 +24,7 @@ export default function LoginPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ email: email.trim(), password }),
       }, false);
-      router.push(data.portalRole === "OPERATOR" || data.portalRole === "ADMIN" ? "/operator" : "/studio");
+      router.push(data.portalRole === "OPERATOR" || data.portalRole === "ADMIN" ? "/operator" : data.portalRole === "APPLICANT" ? "/application-pending" : "/studio");
     } catch (cause) {
       if (cause instanceof ArtistApiError && cause.code === "ARTIST_APPLICATION_PENDING") {
         router.push("/application-pending");

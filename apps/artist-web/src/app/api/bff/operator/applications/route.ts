@@ -54,7 +54,9 @@ async function proxy(request: NextRequest, path: string, init: RequestInit = {})
 
 export async function GET(request: NextRequest) {
   if (!allowed(request)) return NextResponse.json({ code: "INVALID_ORIGIN", message: "Request blocked." }, { status: 403 });
-  return proxy(request, "/api/v1/artists/operator/applications");
+  const status = request.nextUrl.searchParams.get("status");
+  const query = status ? `?status=${encodeURIComponent(status)}` : "";
+  return proxy(request, `/api/v1/artists/operator/applications${query}`);
 }
 
 export async function PATCH(request: NextRequest) {

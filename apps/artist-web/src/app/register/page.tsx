@@ -1,17 +1,16 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { artistApiJson } from "@/lib/api-client";
 
 const GENRES = ["Pop", "Hip-hop", "R&B", "Rock", "Electronic", "Indie", "Classical", "Folk", "Qawwali", "Other"];
 
 export default function RegisterPage() {
-  const router = useRouter();
   const [step, setStep] = useState(1);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [submitted, setSubmitted] = useState(false);
   const [form, setForm] = useState({
     displayName: "", email: "", password: "", stageName: "", city: "Lahore", bio: "",
     instagramUrl: "", spotifyUrl: "", youtubeUrl: "", genres: [] as string[],
@@ -43,12 +42,28 @@ export default function RegisterPage() {
           youtubeUrl: form.youtubeUrl || undefined,
         }),
       }, false);
-      router.push("/application-pending");
+      setSubmitted(true);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "We couldn't submit your application. Please try again.");
     } finally {
       setBusy(false);
     }
+  }
+
+  if (submitted) {
+    return (
+      <main style={{ maxWidth: 600, margin: "10vh auto", padding: "0 22px" }}>
+        <Link href="/" className="artist-brand">orpheo</Link>
+        <section className="panel" style={{ marginTop: 48, padding: 28 }}>
+          <div className="eyebrow">APPLICATION SUBMITTED</div>
+          <h1 className="display" style={{ fontSize: 42, margin: "12px 0" }}>You’re on your way.</h1>
+          <p className="muted" style={{ fontSize: 14, lineHeight: 1.8 }}>
+            Your artist application has been received. Sign in with the email and password you just used to follow its status and respond if the Orpheo team requests more information.
+          </p>
+          <Link href="/login" className="primary" style={{ display: "inline-flex", marginTop: 18 }}>Continue to sign in</Link>
+        </section>
+      </main>
+    );
   }
 
   return (

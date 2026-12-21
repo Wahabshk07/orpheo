@@ -109,41 +109,34 @@ export class AuthService {
     });
   }
 
-  private async assertArtistPortalAccess(userId: string) {
-    const user = await this.prisma.user.findUnique({ where: { id: userId }, select: { roles: true, artistApplication: { select: { status: true } } } });
-    if (!user) throw new UnauthorizedException('Account not found');
-    if (user.roles.includes('ADMIN') || user.roles.includes('OPERATOR')) return;
-    if (user.artistApplication?.status === 'PENDING_REVIEW' || user.artistApplication?.status === 'INFORMATION_REQUESTED') {
-      throw new ForbiddenException({ code: 'ARTIST_APPLICATION_PENDING', message: 'Your artist application is under review. You cannot access Artist Studio yet.' });
-    }
-    if (user.artistApplication?.status === 'SUSPENDED') throw new ForbiddenException({ code: 'ARTIST_ACCESS_SUSPENDED', message: 'Artist Studio access is currently suspended.' });
-    if (user.artistApplication?.status !== 'APPROVED' || !user.roles.includes('ARTIST')) {
-      throw new ForbiddenException({ code: 'NOT_AN_ARTIST_YET', message: 'You are not an artist yet. Your Orpheo account does not currently have an approved artist profile.' });
-    }
-  }
-
-  private portalRole(roles: string[]) {
-    if (roles.includes('ADMIN')) return 'ADMIN' as const;
-    if (roles.includes('OPERATOR')) return 'OPERATOR' as const;
-    return 'ARTIST' as const;
+  private async resolveArtistPortalRole(userId: string): Promise<'ADMIN' | 'OPERATOR' | 'ARTIST' | 'APPLICANT'> {
+    const user = await this.prisma.user.findUnique({
+      where: { id: userId },
+      select: { status: true, roles: true, artistApplication: { select: { status: true } } },
+    });
+    if (!user || user.status !== UserStatus.ACTIVE) throw new UnauthorizedException('Account is unavailable');
+    if (user.roles.includes('ADMIN')) return 'ADMIN';
+    if (user.roles.includes('OPERATOR')) return 'OPERATOR';
+    if (user.artistApplication?.status === 'APPROVED' && user.roles.includes('ARTIST')) return 'ARTIST';
+    if (user.artistApplication) return 'APPLICANT';
+    throw new ForbiddenException({ code: 'NOT_AN_ARTIST_YET', message: 'You are not an artist yet. Your Orpheo account does not currently have an approved artist profile.' });
   }
 
   async loginArtistPortal(dto: LoginDto, metadata?: { userAgent?: string; ipAddress?: string }) {
     const user = await this.prisma.user.findUnique({ where: { email: dto.email.trim().toLowerCase() } });
     if (!user || user.status !== UserStatus.ACTIVE || !await argon2.verify(user.passwordHash, dto.password)) throw new UnauthorizedException('Email or password is incorrect');
-    await this.assertArtistPortalAccess(user.id);
+    const portalRole = await this.resolveArtistPortalRole(user.id);
     const session = await this.issueSession(user.id, metadata);
-    return { ...session, portalRole: this.portalRole(user.roles) };
+    return { ...session, portalRole };
   }
 
   async refreshArtistPortal(refreshToken?: string, metadata?: { userAgent?: string; ipAddress?: string }) {
     if (!refreshToken) throw new UnauthorizedException('Refresh session is missing');
     const existing = await this.prisma.authSession.findUnique({ where: { tokenHash: this.hashToken(refreshToken) }, select: { userId: true, revokedAt: true, expiresAt: true } });
     if (!existing || existing.revokedAt || existing.expiresAt <= new Date()) throw new UnauthorizedException('Refresh session is invalid or expired');
-    await this.assertArtistPortalAccess(existing.userId);
+    const portalRole = await this.resolveArtistPortalRole(existing.userId);
     const session = await this.refresh(refreshToken, metadata);
-    const user = await this.prisma.user.findUniqueOrThrow({ where: { id: existing.userId }, select: { roles: true } });
-    return { ...session, portalRole: this.portalRole(user.roles) };
+    return { ...session, portalRole };
   }
 
   async login(dto: LoginDto, metadata?: { userAgent?: string; ipAddress?: string }) {

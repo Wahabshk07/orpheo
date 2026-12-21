@@ -1,56 +1,132 @@
+import { BadRequestException, ConflictException, ForbiddenException } from '@nestjs/common';
 import { ArtistsService } from './artists.service';
 
-describe('ArtistsService profile management', () => {
+describe('ArtistsService application review workflow', () => {
   const prisma = {
-    artistProfile: { findUnique: jest.fn(), upsert: jest.fn() },
+    artistApplication: { findUnique: jest.fn(), findMany: jest.fn() },
+    $transaction: jest.fn(),
   };
   const service = new ArtistsService(prisma as never);
 
   beforeEach(() => jest.clearAllMocks());
 
-  it('creates a profile for an approved artist when no profile exists', async () => {
-    const profile = { userId: 'artist-1', stageName: 'Nova', city: 'Lahore', genres: ['Pop'] };
-    prisma.artistProfile.upsert.mockResolvedValue(profile);
-
-    await expect(service.upsertMyProfile('artist-1', {
-      stageName: ' Nova ',
-      city: ' Lahore ',
-      genres: ['Pop', ' Pop ', ''],
-      bio: '  Vocalist  ',
-      instagramUrl: ' https://instagram.com/nova ',
-    })).resolves.toEqual(profile);
-
-    expect(prisma.artistProfile.upsert).toHaveBeenCalledWith({
-      where: { userId: 'artist-1' },
-      create: {
-        userId: 'artist-1',
-        stageName: 'Nova',
-        city: 'Lahore',
-        genres: ['Pop'],
-        bio: 'Vocalist',
-        instagramUrl: 'https://instagram.com/nova',
-        spotifyUrl: null,
-        youtubeUrl: null,
+  it('records an approval and grants the artist role atomically', async () => {
+    const tx = {
+      artistApplication: {
+        updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+        findUniqueOrThrow: jest.fn().mockResolvedValue({ id: 'application-1', status: 'APPROVED', reviewedAt: new Date() }),
       },
-      update: {
-        stageName: 'Nova',
-        city: 'Lahore',
-        genres: ['Pop'],
-        bio: 'Vocalist',
-        instagramUrl: 'https://instagram.com/nova',
-        spotifyUrl: null,
-        youtubeUrl: null,
+      artistReview: { create: jest.fn().mockResolvedValue({}) },
+      user: {
+        findUniqueOrThrow: jest.fn().mockResolvedValue({ roles: ['LISTENER'] }),
+        update: jest.fn().mockResolvedValue({}),
       },
+    };
+    prisma.artistApplication.findUnique.mockResolvedValue({ id: 'application-1', userId: 'artist-1', status: 'PENDING_REVIEW' });
+    prisma.$transaction.mockImplementation((work: (client: typeof tx) => unknown) => work(tx));
+
+    await service.reviewApplication('application-1', 'operator-1', { action: 'APPROVE' });
+
+    expect(tx.artistApplication.updateMany).toHaveBeenCalledWith(expect.objectContaining({
+      where: { id: 'application-1', status: 'PENDING_REVIEW' },
+      data: expect.objectContaining({ status: 'APPROVED', reviewedById: 'operator-1' }),
+    }));
+    expect(tx.artistReview.create).toHaveBeenCalledWith(expect.objectContaining({
+      data: expect.objectContaining({ action: 'APPROVE', reviewerId: 'operator-1' }),
+    }));
+    expect(tx.user.update).toHaveBeenCalledWith({
+      where: { id: 'artist-1' },
+      data: { roles: { set: ['LISTENER', 'ARTIST'] } },
     });
   });
 
-  it('clears optional fields when the artist removes them', async () => {
-    prisma.artistProfile.upsert.mockResolvedValue({ userId: 'artist-1', bio: null });
-    await service.upsertMyProfile('artist-1', {
-      stageName: 'Nova', city: 'Lahore', genres: [],
+  it('rejects a stale concurrent review without recording a second decision', async () => {
+    const tx = {
+      artistApplication: { updateMany: jest.fn().mockResolvedValue({ count: 0 }) },
+      artistReview: { create: jest.fn() },
+      user: { findUniqueOrThrow: jest.fn(), update: jest.fn() },
+    };
+    prisma.artistApplication.findUnique.mockResolvedValue({ id: 'application-1', userId: 'artist-1', status: 'PENDING_REVIEW' });
+    prisma.$transaction.mockImplementation((work: (client: typeof tx) => unknown) => work(tx));
+
+    await expect(service.reviewApplication('application-1', 'operator-1', { action: 'APPROVE' }))
+      .rejects.toBeInstanceOf(ConflictException);
+    expect(tx.artistReview.create).not.toHaveBeenCalled();
+    expect(tx.user.update).not.toHaveBeenCalled();
+  });
+
+  it('rejects transitions that are not valid for the current status', async () => {
+    prisma.artistApplication.findUnique.mockResolvedValue({ id: 'application-1', userId: 'artist-1', status: 'APPROVED' });
+    await expect(service.reviewApplication('application-1', 'operator-1', { action: 'APPROVE' }))
+      .rejects.toBeInstanceOf(BadRequestException);
+    expect(prisma.$transaction).not.toHaveBeenCalled();
+  });
+
+  it('requires an applicant response before another information request can be issued', async () => {
+    prisma.artistApplication.findUnique.mockResolvedValue({ id: 'application-1', userId: 'artist-1', status: 'INFORMATION_REQUESTED' });
+    await expect(service.reviewApplication('application-1', 'operator-1', {
+      action: 'REQUEST_INFORMATION', note: 'Please provide another document.',
+    })).rejects.toBeInstanceOf(BadRequestException);
+    expect(prisma.$transaction).not.toHaveBeenCalled();
+  });
+
+  it('revokes active sessions when an approved artist is suspended', async () => {
+    const tx = {
+      artistApplication: {
+        updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+        findUniqueOrThrow: jest.fn().mockResolvedValue({ id: 'application-1', status: 'SUSPENDED', reviewedAt: new Date() }),
+      },
+      artistReview: { create: jest.fn().mockResolvedValue({}) },
+      user: {
+        findUniqueOrThrow: jest.fn().mockResolvedValue({ roles: ['LISTENER', 'ARTIST'] }),
+        update: jest.fn().mockResolvedValue({}),
+      },
+      authSession: { updateMany: jest.fn().mockResolvedValue({ count: 2 }) },
+    };
+    prisma.artistApplication.findUnique.mockResolvedValue({ id: 'application-1', userId: 'artist-1', status: 'APPROVED' });
+    prisma.$transaction.mockImplementation((work: (client: typeof tx) => unknown) => work(tx));
+
+    await service.reviewApplication('application-1', 'operator-1', { action: 'SUSPEND' });
+
+    expect(tx.authSession.updateMany).toHaveBeenCalledWith({
+      where: { userId: 'artist-1', revokedAt: null },
+      data: { revokedAt: expect.any(Date) },
     });
-    expect(prisma.artistProfile.upsert).toHaveBeenCalledWith(expect.objectContaining({
-      update: expect.objectContaining({ bio: null, instagramUrl: null, spotifyUrl: null, youtubeUrl: null }),
-    }));
+    expect(tx.user.update).toHaveBeenCalledWith({
+      where: { id: 'artist-1' },
+      data: { roles: { set: ['LISTENER'] } },
+    });
+  });
+
+  it('prevents an artist from reviewing their own application', async () => {
+    prisma.artistApplication.findUnique.mockResolvedValue({ id: 'application-1', userId: 'operator-1', status: 'PENDING_REVIEW' });
+    await expect(service.reviewApplication('application-1', 'operator-1', { action: 'APPROVE' }))
+      .rejects.toBeInstanceOf(ForbiddenException);
+  });
+
+  it('moves an information-requested application back to review after recording the artist response', async () => {
+    const tx = {
+      artistApplication: { updateMany: jest.fn().mockResolvedValue({ count: 1 }) },
+      artistReview: { create: jest.fn().mockResolvedValue({}) },
+    };
+    prisma.artistApplication.findUnique.mockResolvedValue({ id: 'application-1', status: 'INFORMATION_REQUESTED' });
+    prisma.$transaction.mockImplementation((work: (client: typeof tx) => unknown) => work(tx));
+
+    await expect(service.respondToInformationRequest('artist-1', '  Here are the requested details.  '))
+      .resolves.toEqual({ id: 'application-1', status: 'PENDING_REVIEW' });
+    expect(tx.artistApplication.updateMany).toHaveBeenCalledWith({
+      where: { id: 'application-1', status: 'INFORMATION_REQUESTED' },
+      data: { status: 'PENDING_REVIEW', reviewedAt: null, reviewedById: null },
+    });
+    expect(tx.artistReview.create).toHaveBeenCalledWith({
+      data: { applicationId: 'application-1', reviewerId: 'artist-1', action: 'ARTIST_RESPONSE', note: 'Here are the requested details.' },
+    });
+  });
+
+  it('does not accept a response when no information request is open', async () => {
+    prisma.artistApplication.findUnique.mockResolvedValue({ id: 'application-1', status: 'PENDING_REVIEW' });
+    await expect(service.respondToInformationRequest('artist-1', 'Here is my response'))
+      .rejects.toBeInstanceOf(ConflictException);
+    expect(prisma.$transaction).not.toHaveBeenCalled();
   });
 });

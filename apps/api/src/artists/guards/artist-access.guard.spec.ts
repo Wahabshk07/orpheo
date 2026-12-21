@@ -20,6 +20,11 @@ describe('ArtistAccessGuard', () => {
     await expect(guard.canActivate(context())).rejects.toMatchObject({ response: { code: 'ARTIST_APPLICATION_PENDING' } });
   });
 
+  it('keeps information-requested applicants outside Artist Studio', async () => {
+    prisma.user.findUnique.mockResolvedValue({ status: 'ACTIVE', roles: ['LISTENER'], artistApplication: { status: 'INFORMATION_REQUESTED' } });
+    await expect(guard.canActivate(context())).rejects.toMatchObject({ response: { code: 'ARTIST_APPLICATION_PENDING' } });
+  });
+
   it('denies a suspended artist even if the ARTIST role remains', async () => {
     prisma.user.findUnique.mockResolvedValue({ status: 'ACTIVE', roles: ['ARTIST'], artistApplication: { status: 'SUSPENDED' } });
     await expect(guard.canActivate(context())).rejects.toMatchObject({ response: { code: 'ARTIST_ACCESS_SUSPENDED' } });
