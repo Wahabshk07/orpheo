@@ -31,14 +31,16 @@ export default function OperatorPage() {
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState("");
   const [notes, setNotes] = useState<Record<string, string>>({});
+  const [statusFilter, setStatusFilter] = useState("OPEN");
 
   const fetchApplications = useCallback(async () => {
     const session = await refreshArtistSession();
     if (!session?.accessToken) throw new ArtistApiError("Your operator session has expired. Sign in again.", 401, "UNAUTHORIZED");
-    return artistApiJson<Application[]>("/api/bff/operator/applications", {
+    const path = statusFilter === "OPEN" ? "/api/bff/operator/applications" : `/api/bff/operator/applications?status=${encodeURIComponent(statusFilter)}`;
+    return artistApiJson<Application[]>(path, {
       headers: { Authorization: `Bearer ${session.accessToken}` },
     });
-  }, []);
+  }, [statusFilter]);
 
   useEffect(() => {
     let active = true;
@@ -97,6 +99,15 @@ export default function OperatorPage() {
           <div className="eyebrow">ACCESS CONTROL</div>
           <h1 className="display" style={{ fontSize: 48, margin: "12px 0" }}>Review applications.</h1>
           <p className="muted" style={{ fontSize: 13, lineHeight: 1.7 }}>Only accounts with the backend OPERATOR or ADMIN role can access this queue. Approval grants Artist Studio access.</p>
+          <div style={{ marginTop: 22, maxWidth: 280 }}>
+            <label htmlFor="application-filter" className="eyebrow">FILTER APPLICATIONS</label>
+            <select id="application-filter" value={statusFilter} onChange={(event) => { setStatusFilter(event.target.value); setLoading(true); }} style={{ display: "block", width: "100%", marginTop: 8, minHeight: 42, border: "1px solid var(--line)", borderRadius: 9, padding: "0 12px", background: "white", color: "var(--ink)" }}>
+              <option value="OPEN">Pending and information requested</option>
+              <option value="APPROVED">Approved artists</option>
+              <option value="SUSPENDED">Suspended artists</option>
+              <option value="REJECTED">Rejected applications</option>
+            </select>
+          </div>
           {error && <p role="alert" style={{ color: "#b91c1c", fontSize: 13 }}>{error}</p>}
           {loading ? <p className="muted">Loading queue…</p> : items.length === 0 ? (
             <section className="panel" style={{ marginTop: 28 }}>
@@ -126,15 +137,21 @@ export default function OperatorPage() {
                     {application.user.artistProfile?.spotifyUrl && <a href={application.user.artistProfile.spotifyUrl} target="_blank" rel="noreferrer">Spotify ↗</a>}
                     {application.user.artistProfile?.youtubeUrl && <a href={application.user.artistProfile.youtubeUrl} target="_blank" rel="noreferrer">YouTube ↗</a>}
                   </div>
-                  <div className="field" style={{ marginTop: 18 }}>
-                    <label htmlFor={`note-${application.id}`}>Note for the artist (required when requesting information)</label>
-                    <textarea id={`note-${application.id}`} value={notes[application.id] ?? ""} onChange={(event) => setNotes((current) => ({ ...current, [application.id]: event.target.value }))} maxLength={2000} placeholder="Explain what information is needed…" />
-                  </div>
-                  <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 12 }}>
-                    <button className="primary" disabled={!!busy} onClick={() => void review(application.id, "APPROVE")}>{busy === application.id + "APPROVE" ? "Approving…" : "Approve artist"}</button>
-                    <button className="secondary" disabled={!!busy || (notes[application.id] ?? "").trim().length < 3} onClick={() => void review(application.id, "REQUEST_INFORMATION", notes[application.id])}>Request information</button>
-                    <button className="secondary" disabled={!!busy} onClick={() => void review(application.id, "REJECT")}>Reject</button>
-                  </div>
+                  {(application.status === "PENDING_REVIEW" || application.status === "INFORMATION_REQUESTED") && (
+                    <>
+                      <div className="field" style={{ marginTop: 18 }}>
+                        <label htmlFor={`note-${application.id}`}>Note for the artist (required when requesting information)</label>
+                        <textarea id={`note-${application.id}`} value={notes[application.id] ?? ""} onChange={(event) => setNotes((current) => ({ ...current, [application.id]: event.target.value }))} maxLength={2000} placeholder="Explain what information is needed…" />
+                      </div>
+                      <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 12 }}>
+                        <button className="primary" disabled={!!busy} onClick={() => void review(application.id, "APPROVE")}>{busy === application.id + "APPROVE" ? "Approving…" : "Approve artist"}</button>
+                        <button className="secondary" disabled={!!busy || (notes[application.id] ?? "").trim().length < 3} onClick={() => void review(application.id, "REQUEST_INFORMATION", notes[application.id])}>Request information</button>
+                        <button className="secondary" disabled={!!busy} onClick={() => void review(application.id, "REJECT")}>Reject</button>
+                      </div>
+                    </>
+                  )}
+                  {application.status === "APPROVED" && <button className="secondary" style={{ marginTop: 18 }} disabled={!!busy} onClick={() => void review(application.id, "SUSPEND")}>Suspend artist access</button>}
+                  {application.status === "SUSPENDED" && <button className="primary" style={{ marginTop: 18 }} disabled={!!busy} onClick={() => void review(application.id, "RESTORE")}>Restore artist access</button>}
                 </article>
               ))}
             </div>
