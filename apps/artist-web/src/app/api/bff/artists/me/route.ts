@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 
 const API_URL = (process.env.API_URL ?? process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000").replace(/\/$/, "");
 
-export async function GET(request: NextRequest) {
+async function proxy(request: NextRequest, method: "GET" | "PUT") {
   const origin = request.headers.get("origin");
   if ((origin && origin !== request.nextUrl.origin) || request.headers.get("sec-fetch-site") === "cross-site") {
     return NextResponse.json({ code: "INVALID_ORIGIN", message: "Invalid request origin" }, { status: 403 });
@@ -11,14 +11,27 @@ export async function GET(request: NextRequest) {
   if (!authorization?.startsWith("Bearer ")) {
     return NextResponse.json({ code: "UNAUTHORIZED", message: "Authentication required" }, { status: 401 });
   }
+
+  let body: string | undefined;
+  if (method === "PUT") {
+    try {
+      body = JSON.stringify(await request.json());
+    } catch {
+      return NextResponse.json({ code: "INVALID_JSON", message: "Please check the submitted profile details." }, { status: 400 });
+    }
+  }
+
   try {
     const requestId = request.headers.get("x-request-id");
     const upstream = await fetch(`${API_URL}/api/v1/artists/me`, {
+      method,
       headers: {
         Accept: "application/json",
         Authorization: authorization,
+        ...(body ? { "Content-Type": "application/json" } : {}),
         ...(requestId ? { "x-request-id": requestId } : {}),
       },
+      ...(body ? { body } : {}),
       cache: "no-store",
       signal: AbortSignal.timeout(10_000),
     });
@@ -45,4 +58,12 @@ export async function GET(request: NextRequest) {
       message: timedOut ? "Artist service took too long to respond." : "Artist service is temporarily unavailable.",
     }, { status: 503 });
   }
+}
+
+export function GET(request: NextRequest) {
+  return proxy(request, "GET");
+}
+
+export function PUT(request: NextRequest) {
+  return proxy(request, "PUT");
 }
