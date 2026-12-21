@@ -5,12 +5,15 @@
 - Cookie name for portal refresh sessions is `orpheo_artist_refresh` (HttpOnly, path `/api/v1/artists/portal`).
 - Existing listener roles are preserved. Registration never grants the ARTIST role.
 - `POST /api/v1/artists/portal/login` only issues a session to an approved artist, an operator or an admin. Pending, rejected, suspended and ordinary listener accounts are denied.
-- `POST /api/v1/artists/portal/refresh` rechecks the current database authorization state before rotating a refresh session.
+- `POST /api/v1/artists/portal/refresh` rechecks the current database authorization state before rotating a refresh session. Pending and information-requested applicants receive a restricted `APPLICANT` portal role so they can check status and respond; they do not receive artist access.
 - `GET /api/v1/artists/me` requires an active session and either an approved artist application plus ARTIST role, or ADMIN role.
 
 ## Operator workflow
 - `GET /api/v1/artists/operator/applications` lists pending and information-requested applications by default.
-- `PATCH /api/v1/artists/operator/applications/:applicationId/review` accepts APPROVE, REJECT, REQUEST_INFORMATION, SUSPEND or RESTORE.
+- `PATCH /api/v1/artists/operator/applications/:applicationId/review` accepts APPROVE, REJECT, REQUEST_INFORMATION, SUSPEND or RESTORE. Requests for information require a non-empty operator note.
+- Review transitions are explicit and conditional on the status read by the reviewer; a stale concurrent review returns a conflict instead of overwriting the other operator's decision.
+- `GET /api/v1/artists/portal/application` returns only the authenticated applicant's status and review history.
+- `POST /api/v1/artists/portal/application/respond` lets an authenticated applicant answer an open information request. It atomically returns the application to `PENDING_REVIEW` and records an `ARTIST_RESPONSE` history item.
 - Only OPERATOR and ADMIN roles can review applications. Each decision is recorded in `artist_reviews`.
 - Approval atomically sets application status to APPROVED and adds ARTIST role. Rejection or suspension removes ARTIST role. The guard also checks application status on every protected request, so role changes alone cannot bypass suspension.
 
@@ -31,6 +34,7 @@ Do not grant ADMIN to routine reviewers. Keep database access restricted and rec
 ## Security boundaries
 - Frontend Origin and application URL are not authorization credentials.
 - Roles and application status are read from PostgreSQL by backend guards.
+- `APPLICANT` sessions are restricted: they can only access their own application status/response endpoints; artist resources still require `ArtistAccessGuard`.
 - Refresh sessions are re-authorized on every Artist Portal refresh.
 - Refresh tokens are HttpOnly in the Artist Studio BFF; access tokens are not persisted to localStorage or sessionStorage.
 - Operator review endpoints are protected independently from artist endpoints.
