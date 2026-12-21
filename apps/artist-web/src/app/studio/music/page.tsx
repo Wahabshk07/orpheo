@@ -13,6 +13,7 @@ export default function MusicStudioPage() {
   const toolbarHost = useRef<HTMLDivElement>(null);
   const recorderRef = useRef<{ open: (deviceId?: string) => Promise<void>; close: () => void; setMonitor: (on: boolean) => void } | null>(null);
   const [loading, setLoading] = useState(true);
+  const [authorized, setAuthorized] = useState(false);
   const [initializing, setInitializing] = useState(false);
   const [recording, setRecording] = useState(false);
   const [micReady, setMicReady] = useState(false);
@@ -44,7 +45,7 @@ export default function MusicStudioPage() {
           return;
         }
         await artistApiJson("/api/bff/artists/me");
-        if (active) setLoading(false);
+        if (active) { setAuthorized(true); setLoading(false); }
       } catch (cause) {
         if (active) {
           setError(cause instanceof Error ? cause.message : "Artist access could not be verified.");
@@ -57,7 +58,7 @@ export default function MusicStudioPage() {
   }, [router]);
 
   useEffect(() => {
-    if (loading || error || !timelineHost.current || !toolbarHost.current) return;
+    if (!authorized || !timelineHost.current || !toolbarHost.current) return;
     let active = true;
     let cleanup = () => {};
     setInitializing(true);
@@ -123,7 +124,7 @@ export default function MusicStudioPage() {
       active = false;
       cleanup();
     };
-  }, [loading, error]);
+  }, [authorized]);
 
   async function enableMicrophone() {
     const recorder = recorderRef.current;
