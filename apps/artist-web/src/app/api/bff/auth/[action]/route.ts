@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 
 const API_URL = (process.env.API_URL ?? process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000").replace(/\/$/, "");
 const COOKIE = "orpheo_artist_refresh";
-const ACTIONS = new Set(["register", "login", "refresh", "logout"]);
+const ACTIONS = new Set(["register", "login", "refresh", "logout", "verify-email", "resend-verification"]);
 const UPSTREAM_TIMEOUT_MS = 10_000;
 
 function cookieOptions(maxAge?: number) {
@@ -49,7 +49,7 @@ export async function POST(request: NextRequest, context: { params: Promise<{ ac
   if (requestId) headers["x-request-id"] = requestId;
   let body: string | undefined;
 
-  if (action === "register" || action === "login") {
+  if (["register", "login", "verify-email", "resend-verification"].includes(action)) {
     let payload: unknown;
     try {
       payload = await request.json();
