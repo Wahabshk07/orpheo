@@ -14,7 +14,8 @@
     "next": "^16.0.0",
     "react": "^19.2.0",
     "react-dom": "^19.2.0",
-    "tailwindcss": "^4.1.17"
+    "tailwindcss": "^4.1.17",
+    "@toneflix/studio": "0.8.1"
   },
   "devDependencies": {
     "@types/node": "^22.19.0",
