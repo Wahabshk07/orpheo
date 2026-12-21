@@ -63,7 +63,7 @@ model User {
   artistProfile ArtistProfile?
   sessions     AuthSession[]
   passwordResetTokens PasswordResetToken[]
-  artistEmailVerificationTokens ArtistEmailVerificationToken[]
+  artistEmailVerificationToken ArtistEmailVerificationToken?
   roomsCreated Room[]        @relation("RoomCreator")
   roomMemberships RoomMember[]
   roomInvitesCreated RoomInvite[] @relation("InviteCreator")
