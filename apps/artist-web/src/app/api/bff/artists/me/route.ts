@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 
 const API_URL = (process.env.API_URL ?? process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000").replace(/\/$/, "");
 
-async function proxy(request: NextRequest, method: "GET" | "PATCH") {
+async function proxy(request: NextRequest, method: "GET" | "PUT") {
   const origin = request.headers.get("origin");
   if ((origin && origin !== request.nextUrl.origin) || request.headers.get("sec-fetch-site") === "cross-site") {
     return NextResponse.json({ code: "INVALID_ORIGIN", message: "Invalid request origin" }, { status: 403 });
@@ -13,7 +13,7 @@ async function proxy(request: NextRequest, method: "GET" | "PATCH") {
   }
 
   let body: string | undefined;
-  if (method === "PATCH") {
+  if (method === "PUT") {
     try {
       body = JSON.stringify(await request.json());
     } catch {
@@ -64,6 +64,6 @@ export function GET(request: NextRequest) {
   return proxy(request, "GET");
 }
 
-export function PATCH(request: NextRequest) {
-  return proxy(request, "PATCH");
+export function PUT(request: NextRequest) {
+  return proxy(request, "PUT");
 }
