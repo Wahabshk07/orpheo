@@ -60,7 +60,7 @@ test.describe("Artist Studio access gate", () => {
 
     await page.goto(`${artistURL}/studio/music`);
 
-    await expect(page.getByRole("alert")).toContainText("does not have Artist Studio access yet");
+    await expect(page.locator('p[role="alert"]')).toContainText("does not have Artist Studio access yet");
     await expect(page.getByText("MULTITRACK SESSION")).toHaveCount(0);
   });
   test("loads the authorized browser DAW and serves its self-hosted effect assets", async ({ page }) => {
