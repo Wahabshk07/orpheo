@@ -10,6 +10,7 @@ import { OperatorGuard } from './guards/operator.guard';
 import { ReviewArtistApplicationDto } from './dto/review-artist-application.dto';
 import { ArtistsService } from './artists.service';
 import { RespondArtistInformationDto } from './dto/respond-artist-information.dto';
+import { UpsertArtistProfileDto } from './dto/upsert-artist-profile.dto';
 
 const REFRESH_COOKIE = 'orpheo_artist_refresh';
 type AuthRequest = Request & { user: { userId: string } };
