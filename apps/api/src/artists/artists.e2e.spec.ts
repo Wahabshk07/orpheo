@@ -55,9 +55,10 @@ describe('Artist application review HTTP flow (integration)', () => {
       .send({ email: artistEmail, password })
       .expect(201);
     expect(applicantLogin.body.portalRole).toBe('APPLICANT');
-    const applicantCookieHeader = applicantLogin.headers['set-cookie'] as string[] | undefined;
-    expect(applicantCookieHeader?.[0]).toContain('orpheo_artist_refresh=');
-    const applicantCookie = applicantCookieHeader![0].split(';')[0];
+    const rawSetCookie = applicantLogin.headers['set-cookie'];
+    const applicantCookieHeader = Array.isArray(rawSetCookie) ? rawSetCookie[0] : rawSetCookie;
+    expect(applicantCookieHeader).toContain('orpheo_artist_refresh=');
+    const applicantCookie = String(applicantCookieHeader).split(';')[0];
     const applicantRefresh = await request(server!)
       .post('/api/v1/artists/portal/refresh')
       .set('Origin', origin)
