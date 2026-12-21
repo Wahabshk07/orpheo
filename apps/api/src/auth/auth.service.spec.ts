@@ -29,6 +29,7 @@ describe('AuthService', () => {
     };
     prisma.$transaction.mockImplementation((work: (client: typeof tx) => unknown) => work(tx));
     prisma.artistEmailVerificationToken.findFirst.mockResolvedValue(null);
+    prisma.artistEmailVerificationToken.updateMany.mockResolvedValue({ count: 0 });
     prisma.artistEmailVerificationToken.deleteMany.mockResolvedValue({ count: 0 });
     prisma.artistEmailVerificationToken.create.mockImplementation(async ({ data }) => {
       expect(data.tokenHash).toMatch(/^[a-f0-9]{64}$/);
@@ -81,6 +82,7 @@ describe('AuthService', () => {
     };
     prisma.$transaction.mockImplementation((work: (client: typeof tx) => unknown) => work(tx));
     prisma.artistEmailVerificationToken.findFirst.mockResolvedValue(null);
+    prisma.artistEmailVerificationToken.updateMany.mockResolvedValue({ count: 0 });
     prisma.artistEmailVerificationToken.deleteMany.mockResolvedValue({ count: 0 });
     prisma.artistEmailVerificationToken.create.mockResolvedValue({});
 
