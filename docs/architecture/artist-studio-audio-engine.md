@@ -35,7 +35,9 @@ The DAW engine must run in the artist's browser and its assets must be served by
 
 ### Provisional direction
 
-Run a thin integration spike with Toneflix Studio first because its published `@toneflix/studio` package is framework-independent and covers recording, multitrack editing, instruments/MIDI, mixer, plugins and mixdown. The upstream root repository is marked private, but the studio package manifest is separately publishable; consume the released npm package rather than depending on the upstream monorepo's pnpm workspace. Do not merge it as a production dependency until all of the following pass:
+Use the MIT-licensed published `@toneflix/studio` package as the first embedded DAW candidate. It is framework-independent and covers recording, multitrack editing, instruments/MIDI, mixer, plugins and mixdown. The upstream root repository is marked private, but the studio package manifest is separately publishable; consume the released npm package rather than depending on the upstream monorepo's pnpm workspace. For pitch correction, evaluate `pitchpin` as a separately isolated offline render worker; it is MIT-licensed, uses the BSD-licensed WORLD vocoder, preserves formants/timing, but is monophonic and offline-only. Do not advertise live autotune until a real-time browser DSP implementation passes quality/latency tests.
+
+Do not merge the DAW package as a production dependency until all of the following pass:
 
 - Install the published package and build inside this exact pnpm 10 workspace without upgrading the monorepo package manager or destabilizing the lockfile.
 - Render in the Artist Portal under Next.js client-only boundaries (no server-side access to `window`, audio devices or AudioContext).
@@ -50,8 +52,10 @@ If it fails any hard gate, evaluate Waveform Playlist's stable package line as t
 
 Pitch correction is a separate DSP capability; a VST3, CLAP or Audio Unit plugin is not directly loadable by a browser DAW.
 
-- [pitchpin](https://github.com/isndotbiz/pitchpin) is MIT-licensed and documents offline, monophonic vocal correction. It is a candidate for an isolated asynchronous render worker, not a real-time browser autotune promise. Its very small upstream footprint means quality and security tests are mandatory.
-- [Open Auto Pitch](https://github.com/hamelot/auto-pitch) is GPL-3.0-or-later and distributes native VST3/CLAP/AU plugins. This is not a browser integration by itself. Any WASM port, derivative work or server-side deployment needs a deliberate license review.
+- [pitchpin](https://github.com/isndotbiz/pitchpin) is MIT-licensed, clean-room, offline monophonic correction built on the BSD-licensed WORLD vocoder and MIT pyworld. It snaps F0 to a selected scale while preserving the spectral envelope/formants and timing. It is the leading first candidate for an isolated Python render worker. Limitations: it is batch/offline, mono, and can artifact on noisy/breathy recordings. Keep the original stereo take, render a new mono vocal asset, and compare quality before release.
+- [openDAW](https://github.com/andremichelle/openDAW) has a real-time monophonic autotune stock device, but the whole project is AGPL-3.0-or-later and requires Node >=23 plus Rust nightly to build its WASM engine. It is a separate full DAW, not a plug-in to Toneflix. Consider only as a separately hosted product after an AGPL compliance review and a proven SSO/private-media integration.
+- [Autotone](https://github.com/alexcrist/autotone) is MIT-licensed and uses CREPE/TensorFlow.js plus WASM pitch shifting, but its README documents an old Node 14 build, microphone-only input, mono processing and no file upload. Treat it as research/reference code, not a production dependency without a substantial rewrite and quality review.
+- [Open Auto Pitch](https://hamelatoire-plugins.github.io/open-auto-pitch/) is GPL-3.0-or-later and distributes native VST3/CLAP/AU plugins. This is not a browser integration by itself. Any WASM port, derivative work or server-side deployment needs a deliberate license review.
 - AGPL/GPL native plugin projects may be useful references, but must not be pulled into the Orpheo web/API binaries without a reviewed compatibility and distribution decision.
 
 Initial browser effects should use a reviewed Web Audio / Web Audio Module plugin set. Keep original takes immutable; every render must create a new version with parameters, source hash, engine version and timestamps.
@@ -106,7 +110,11 @@ Do not add these models until the engine spike establishes the project-state for
 
 ## Source references reviewed
 
-- Toneflix Studio repository and MIT license: https://github.com/toneflix/studio
+- Toneflix Studio repository, package manifest and MIT license: https://github.com/toneflix/studio
+- Toneflix Studio recording guide: https://toneflix.github.io/studio/guide/recording
+- Toneflix Studio curated WAM package and self-host `base` option: https://github.com/toneflix/studio/blob/main/packages/wams/README.md
+- openDAW repository and AGPL-3.0 license: https://github.com/andremichelle/openDAW
+- pitchpin repository and MIT license: https://github.com/isndotbiz/pitchpin
 - Toneflix published package manifest: https://github.com/toneflix/studio/blob/main/packages/studio/package.json
 - Waveform Playlist repository and MIT license: https://github.com/naomiaro/waveform-playlist
 - Waveform Playlist browser package manifest and React 19 peer requirements: https://github.com/naomiaro/waveform-playlist/blob/main/packages/browser/package.json
