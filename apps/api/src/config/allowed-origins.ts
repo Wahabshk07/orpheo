@@ -1,6 +1,10 @@
 export function getAllowedOrigins(): string[] {
-  const raw = process.env.CORS_ORIGINS?.trim() || process.env.WEB_URL || 'http://localhost:3000';
-  return [...new Set(raw.split(',').map((origin) => origin.trim()).filter(Boolean))];
+  const configured = [
+    process.env.WEB_URL,
+    process.env.ARTIST_WEB_URL,
+    ...(process.env.CORS_ORIGINS?.split(',') ?? []),
+  ];
+  return [...new Set(configured.map((origin) => origin?.trim()).filter((origin): origin is string => Boolean(origin)))];
 }
 
 export function isAllowedOrigin(origin: string | undefined): boolean {
