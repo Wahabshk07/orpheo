@@ -63,7 +63,7 @@ describe('Artist application review HTTP flow (integration)', () => {
       .expect(200)
       .expect(({ body }) => expect(body.status).toBe('PENDING_REVIEW'));
 
-    await prisma.user.create({
+    await prisma!.user.create({
       data: {
         email: operatorEmail,
         passwordHash: await argon2.hash(password, { type: argon2.argon2id }),
