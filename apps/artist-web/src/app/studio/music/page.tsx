@@ -72,10 +72,11 @@ export default function MusicStudioPage() {
       const wams = { base: new URL("/studio-wams/", window.location.href).href };
       const catalog = studio.curatedWams(wams);
       const waveforms = new studio.Waveforms();
+      let trackCount = 0;
       const timeline = new studio.StudioTimeline(timelineHost.current, {
         grid: { bpm: 120, meter: [4, 4], snap: "beat" },
         headerWidth: 160,
-        createTrack: () => ({ id: studio.uid("track"), name: `Track ${timeline.state.tracks.length + 1}` }),
+        createTrack: () => ({ id: studio.uid("track"), name: `Track ${++trackCount}` }),
         renderHeader: studio.trackStrip(engine, { recorder }),
         importAudio: async (files) => {
           setError("");
