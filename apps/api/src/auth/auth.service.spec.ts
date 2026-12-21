@@ -46,6 +46,44 @@ describe('AuthService', () => {
     expect(email.sendArtistEmailVerification).toHaveBeenCalledWith('new@example.com', expect.stringContaining('/verify-email?token='));
   });
 
+  it('allows an existing verified listener to apply without creating a duplicate user', async () => {
+    const password = 'valid-existing-password';
+    const tx = {
+      user: { findUnique: jest.fn().mockResolvedValue({
+        id: 'listener-1', passwordHash: await argon2.hash(password), status: 'ACTIVE',
+        emailVerifiedAt: new Date(), artistApplication: null, artistProfile: null,
+      }), create: jest.fn() },
+      artistProfile: { create: jest.fn().mockResolvedValue({}) },
+      artistApplication: { create: jest.fn().mockResolvedValue({ id: 'application-1' }) },
+    };
+    prisma.$transaction.mockImplementation((work: (client: typeof tx) => unknown) => work(tx));
+
+    const result = await service.registerArtistApplication({
+      email: 'listener@example.com', password, displayName: 'Listener',
+      stageName: 'Artist Name', city: 'Lahore', genres: ['Pop'],
+    });
+
+    expect(result).toMatchObject({ applicationId: 'application-1', status: 'PENDING_REVIEW', existingAccount: true });
+    expect(tx.user.create).not.toHaveBeenCalled();
+    expect(tx.artistApplication.create).toHaveBeenCalledWith({ data: { userId: 'listener-1', status: 'PENDING_REVIEW' }, select: { id: true } });
+    expect(email.sendArtistEmailVerification).not.toHaveBeenCalled();
+  });
+
+  it('does not reveal whether a resend address exists and throttles repeat sends', async () => {
+    prisma.user.findUnique.mockResolvedValue(null);
+    await expect(service.resendArtistEmailVerification('unknown@example.com')).resolves.toBeUndefined();
+    expect(email.sendArtistEmailVerification).not.toHaveBeenCalled();
+
+    prisma.user.findUnique.mockResolvedValue({
+      id: 'artist-1', email: 'artist@example.com', status: 'ACTIVE', emailVerifiedAt: null,
+      artistApplication: null, artistProfile: { id: 'profile-1' },
+    });
+    prisma.artistEmailVerificationToken.findFirst.mockResolvedValue({ id: 'recent-token' });
+    await expect(service.resendArtistEmailVerification('artist@example.com')).resolves.toBeUndefined();
+    expect(prisma.artistEmailVerificationToken.create).not.toHaveBeenCalled();
+    expect(email.sendArtistEmailVerification).not.toHaveBeenCalled();
+  });
+
   it('creates exactly one pending application when a valid email token is verified', async () => {
     const rawToken = 'one-time-verification-token-123456';
     const tokenHash = createHash('sha256').update(rawToken).digest('hex');
