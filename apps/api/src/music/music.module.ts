@@ -4,6 +4,7 @@ import { ConfigService } from '@nestjs/config';
 import { MusicController } from './music.controller';
 import { MusicService } from './music.service';
 import { MusicStorageService } from './music-storage.service';
+import { MUSIC_STORAGE } from './music-storage.port';
 import { MusicProviderRegistry } from './music-provider.registry';
 import { RoyaltyFreeAdapter } from './royalty-free.adapter';
 import { UploadAdapter } from './upload.adapter';
@@ -19,7 +20,7 @@ import { SocialModule } from '../social/social.module';
   })],
   controllers: [MusicController],
   providers: [
-    MusicService, MusicStorageService, MusicGateway, MusicCatalogCacheService, RoyaltyFreeAdapter, UploadAdapter, YouTubeAdapter, SpotifyAdapter, AudiusAdapter,
+    MusicService, MusicStorageService, { provide: MUSIC_STORAGE, useExisting: MusicStorageService }, MusicGateway, MusicCatalogCacheService, RoyaltyFreeAdapter, UploadAdapter, YouTubeAdapter, SpotifyAdapter, AudiusAdapter,
     {
       provide: MusicProviderRegistry,
       useFactory: (royalty: RoyaltyFreeAdapter, upload: UploadAdapter, youtube: YouTubeAdapter, spotify: SpotifyAdapter, audius: AudiusAdapter) => new MusicProviderRegistry([royalty, upload, youtube, spotify, audius]),
