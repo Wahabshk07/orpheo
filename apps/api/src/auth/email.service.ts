@@ -5,6 +5,22 @@ import { ConfigService } from '@nestjs/config';
 export class EmailService {
   constructor(private readonly config: ConfigService) {}
 
+  async sendArtistEmailVerification(to: string, verificationUrl: string) {
+    const apiKey = this.config.get<string>('RESEND_API_KEY');
+    if (!apiKey) throw new InternalServerErrorException('Email delivery is not configured');
+    const from = this.config.get<string>('EMAIL_FROM', 'Orpheo <onboarding@resend.dev>');
+    const response = await fetch('https://api.resend.com/emails', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        from, to: [to], subject: 'Verify your email for Orpheo Artist Portal',
+        html: `<div style="font-family:Arial,sans-serif;max-width:520px;margin:auto;color:#202525"><h2>Verify your email</h2><p>Confirm that you own this email address to submit your artist application for review.</p><p><a href="${verificationUrl}" style="display:inline-block;padding:12px 18px;background:#ff7447;color:#160d09;text-decoration:none;border-radius:8px">Verify email</a></p><p>This one-time link expires in 30 minutes. If you did not request it, you can ignore this email.</p></div>`,
+        text: `Verify your Orpheo Artist Portal email: ${verificationUrl}\\nThis one-time link expires in 30 minutes. If you did not request it, ignore this email.`,
+      }),
+    });
+    if (!response.ok) throw new Error(`Resend rejected verification email (${response.status})`);
+  }
+
   async sendPasswordReset(to: string, resetUrl: string) {
     const apiKey = this.config.get<string>('RESEND_API_KEY');
     if (!apiKey) throw new InternalServerErrorException('Email delivery is not configured');
