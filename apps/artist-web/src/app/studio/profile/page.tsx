@@ -17,7 +17,6 @@ type ArtistProfile = {
 
 export default function ArtistProfilePage() {
   const router = useRouter();
-  const [profile, setProfile] = useState<ArtistProfile | null>(null);
   const [stageName, setStageName] = useState("");
   const [city, setCity] = useState("");
   const [genres, setGenres] = useState("");
@@ -45,7 +44,6 @@ export default function ArtistProfilePage() {
         }
         const data = await artistApiJson<ArtistProfile | null>("/api/bff/artists/me");
         if (!active) return;
-        setProfile(data);
         setStageName(data?.stageName ?? "");
         setCity(data?.city ?? "");
         setGenres(data?.genres.join(", ") ?? "");
@@ -82,7 +80,6 @@ export default function ArtistProfilePage() {
           youtubeUrl,
         }),
       });
-      setProfile(updated);
       setSaved(true);
     } catch (cause) {
       setError(cause instanceof ArtistApiError ? cause.message : "We couldn't save your profile. Please try again.");
@@ -100,8 +97,8 @@ export default function ArtistProfilePage() {
           <nav className="artist-nav" style={{ marginTop: 12 }}>
             <Link href="/studio">Overview</Link>
             <Link className="active" href="/studio/profile">Artist profile</Link>
-            <Link href="/studio/music">Music studio</Link>
-            <Link href="/studio/analytics">Analytics</Link>
+            <Link href="/studio#music">Music studio</Link>
+            <Link href="/studio#analytics">Analytics</Link>
           </nav>
         </div>
       </aside>
