@@ -55,7 +55,7 @@ describe('AuthService', () => {
         emailVerifiedAt: new Date(), artistApplication: null, artistProfile: null,
       }), create: jest.fn() },
       artistProfile: { create: jest.fn().mockResolvedValue({}) },
-      artistApplication: { create: jest.fn().mockResolvedValue({ status: 'PENDING_REVIEW' }) },
+      artistApplication: { create: jest.fn().mockResolvedValue({ id: 'application-1' }) },
     };
     prisma.$transaction.mockImplementation((work: (client: typeof tx) => unknown) => work(tx));
 
@@ -125,7 +125,7 @@ describe('AuthService', () => {
         findUniqueOrThrow: jest.fn().mockResolvedValue({ emailVerifiedAt: null, artistApplication: null, artistProfile: { id: 'profile-1' } }),
         update: jest.fn().mockResolvedValue({}),
       },
-      artistApplication: { create: jest.fn().mockResolvedValue({ id: 'application-1' }) },
+      artistApplication: { create: jest.fn().mockResolvedValue({ status: 'PENDING_REVIEW' }) },
     };
     prisma.$transaction.mockImplementation((work: (client: typeof tx) => unknown) => work(tx));
 
