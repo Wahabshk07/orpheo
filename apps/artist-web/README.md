@@ -23,3 +23,11 @@ Refresh cookie: `orpheo_artist_refresh` (HttpOnly). Origin is a CSRF signal only
 - ADMIN: Artist Studio and operator tools.
 
 Bootstrap the first operator with the SQL procedure in `apps/api/src/artists/README.md`.
+
+## Experimental browser music studio
+- `/studio/music` is an experimental browser multitrack workspace built with the MIT-licensed `@toneflix/studio` package.
+- The Artist Portal build/dev scripts copy the curated MIT WAM effect assets into `public/studio-wams`; the page points the plugin catalog at that same-origin path. No third-party plugin CDN is used.
+- The preview supports local audio import, microphone recording, multitrack arrangement, playback, mixer/effects and local project/WAV export.
+- Preview projects are not uploaded or autosaved to the Orpheo API yet. Artists must export a local project file to keep work. Do not use this preview as the only copy of a production recording.
+- Current guardrails: 50 MB maximum per imported file and five minutes per recorded take. Microphone access requires browser permission and HTTPS (localhost is allowed).
+- Real-time autotune, private cloud projects, autosave, collaboration, and release publishing are not implemented in this preview. Offline pitch correction is planned as a separate self-hosted worker after storage/job infrastructure is ready.
