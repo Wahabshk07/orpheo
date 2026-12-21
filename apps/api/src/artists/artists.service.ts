@@ -67,7 +67,7 @@ export class ArtistsService {
 
     const transitions: Record<ArtistApplicationStatus, ReviewArtistApplicationDto['action'][]> = {
       PENDING_REVIEW: ['APPROVE', 'REJECT', 'REQUEST_INFORMATION'],
-      INFORMATION_REQUESTED: ['APPROVE', 'REJECT', 'REQUEST_INFORMATION'],
+      INFORMATION_REQUESTED: ['APPROVE', 'REJECT'],
       APPROVED: ['SUSPEND'],
       REJECTED: [],
       SUSPENDED: ['RESTORE'],
