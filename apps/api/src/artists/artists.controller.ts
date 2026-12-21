@@ -10,6 +10,7 @@ import { OperatorGuard } from './guards/operator.guard';
 import { ReviewArtistApplicationDto } from './dto/review-artist-application.dto';
 import { ArtistsService } from './artists.service';
 import { RespondArtistInformationDto } from './dto/respond-artist-information.dto';
+import { ArtistEmailVerificationDto, ResendArtistEmailVerificationDto } from '../auth/dto/artist-email-verification.dto';
 
 const REFRESH_COOKIE = 'orpheo_artist_refresh';
 type AuthRequest = Request & { user: { userId: string } };
@@ -29,6 +30,19 @@ export class ArtistsController {
   register(@Req() request: Request, @Body() dto: RegisterArtistDto) {
     this.assertTrustedOrigin(request);
     return this.auth.registerArtistApplication(dto);
+  }
+
+  @Post('portal/verify-email')
+  verifyEmail(@Req() request: Request, @Body() dto: ArtistEmailVerificationDto) {
+    this.assertTrustedOrigin(request);
+    return this.auth.verifyArtistEmail(dto.token);
+  }
+
+  @Post('portal/resend-verification')
+  async resendVerification(@Req() request: Request, @Body() dto: ResendArtistEmailVerificationDto) {
+    this.assertTrustedOrigin(request);
+    await this.auth.resendArtistEmailVerification(dto.email);
+    return { message: 'If this address has a pending Artist Portal verification, a new link will be sent.' };
   }
 
   @Post('portal/login')
