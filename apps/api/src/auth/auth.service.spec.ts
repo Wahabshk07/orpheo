@@ -110,17 +110,48 @@ describe('AuthService', () => {
     expect(tx.artistApplication.create).toHaveBeenCalledWith({ data: { userId: 'artist-1', status: 'PENDING_REVIEW' } });
   });
 
-  it('rejects a replayed or expired email verification token', async () => {
+  it('treats a replay after successful verification as idempotent without creating another application', async () => {
     const tx = {
       artistEmailVerificationToken: {
         findUnique: jest.fn().mockResolvedValue({ id: 'token-1', userId: 'artist-1', usedAt: new Date(), expiresAt: new Date(Date.now() + 60_000) }),
         updateMany: jest.fn(),
       },
+      user: { findUnique: jest.fn().mockResolvedValue({
+        emailVerifiedAt: new Date(), artistApplication: { status: 'PENDING_REVIEW' },
+      }) },
     };
     prisma.$transaction.mockImplementation((work: (client: typeof tx) => unknown) => work(tx));
     await expect(service.verifyArtistEmail('replayed-token-value-123456789'))
+      .resolves.toEqual({ verified: true, status: 'PENDING_REVIEW' });
+    expect(tx.artistEmailVerificationToken.updateMany).not.toHaveBeenCalled();
+  });
+
+  it('rejects an expired token and does not claim it', async () => {
+    const tx = {
+      artistEmailVerificationToken: {
+        findUnique: jest.fn().mockResolvedValue({ id: 'expired-token', userId: 'artist-1', usedAt: null, expiresAt: new Date(Date.now() - 1_000) }),
+        updateMany: jest.fn(),
+      },
+    };
+    prisma.$transaction.mockImplementation((work: (client: typeof tx) => unknown) => work(tx));
+    await expect(service.verifyArtistEmail('expired-token-value-123456789'))
       .rejects.toBeInstanceOf(UnauthorizedException);
     expect(tx.artistEmailVerificationToken.updateMany).not.toHaveBeenCalled();
+  });
+
+  it('handles concurrent verification when another request claims the token first', async () => {
+    const tx = {
+      artistEmailVerificationToken: {
+        findUnique: jest.fn().mockResolvedValue({ id: 'token-1', userId: 'artist-1', usedAt: null, expiresAt: new Date(Date.now() + 60_000) }),
+        updateMany: jest.fn().mockResolvedValue({ count: 0 }),
+      },
+      user: { findUnique: jest.fn().mockResolvedValue({
+        emailVerifiedAt: new Date(), artistApplication: { status: 'PENDING_REVIEW' },
+      }) },
+    };
+    prisma.$transaction.mockImplementation((work: (client: typeof tx) => unknown) => work(tx));
+    await expect(service.verifyArtistEmail('concurrent-token-value-123456789'))
+      .resolves.toEqual({ verified: true, status: 'PENDING_REVIEW' });
   });
 
   it('issues a restricted applicant session for an information-requested application', async () => {
