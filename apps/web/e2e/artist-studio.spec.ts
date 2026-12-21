@@ -63,4 +63,21 @@ test.describe("Artist Studio access gate", () => {
     await expect(page.getByRole("alert")).toContainText("does not have Artist Studio access yet");
     await expect(page.getByText("MULTITRACK SESSION")).toHaveCount(0);
   });
+  test("loads the authorized browser DAW and serves its self-hosted effect assets", async ({ page }) => {
+    await mockPortalSession(page, "ARTIST");
+    await page.route("**/api/bff/artists/me", (route) =>
+      route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ id: "artist-test", stageName: "Test Artist" }) }),
+    );
+
+    await page.goto(`${artistURL}/studio/music`);
+
+    await expect(page.getByRole("heading", { name: "Music studio" })).toBeVisible();
+    await expect(page.getByText("MULTITRACK SESSION")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Enable microphone" })).toBeVisible();
+
+    const effectAsset = await page.request.get(`${artistURL}/studio-wams/toneflix/eq.js`);
+    expect(effectAsset.ok()).toBeTruthy();
+    expect(effectAsset.headers()["content-type"]).toContain("javascript");
+  });
+
 });
