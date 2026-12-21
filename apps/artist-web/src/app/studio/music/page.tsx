@@ -67,6 +67,10 @@ export default function MusicStudioPage() {
       if (!active || !timelineHost.current || !toolbarHost.current) return;
       const engine = new studio.AudioEngine();
       const recorder = new studio.Recorder(engine);
+      const plugins = new studio.PluginRack(engine);
+      engine.setInstruments(plugins.instruments());
+      const wams = { base: new URL("/studio-wams/", window.location.href).href };
+      const catalog = studio.curatedWams(wams);
       const waveforms = new studio.Waveforms();
       const timeline = new studio.StudioTimeline(timelineHost.current, {
         grid: { bpm: 120, meter: [4, 4], snap: "beat" },
@@ -83,14 +87,14 @@ export default function MusicStudioPage() {
           if (result.failed.length) setError(`Could not decode: ${result.failed.map((file) => file.name).join(", ")}. Try WAV or MP3.`);
         },
       });
-      const mixer = new studio.StudioMixer(timelineHost.current, { timeline, engine, hidden: true });
+      const mixer = new studio.StudioMixer(timelineHost.current, { timeline, engine, plugins, catalog, hidden: true });
       const browser = new studio.StudioBrowser(timelineHost.current, {
-        timeline, engine, hidden: true,
-        sources: [studio.filesSource(document), studio.sessionSource(timeline, engine)],
+        timeline, engine, plugins, hidden: true,
+        sources: [studio.filesSource(document), studio.sessionSource(timeline, engine), studio.curatedWamSource(wams)],
         onSource: (id, buffer) => void waveforms.get(`library:${id}`, () => buffer).then((peaks) => timeline.setSource({ id }, peaks)),
       });
       const toolbar = new studio.StudioToolbar(toolbarHost.current, {
-        timeline, engine, mixer, browser, recorder, compact: true,
+        timeline, engine, mixer, browser, recorder, plugins, compact: true,
         app: { name: "Orpheo Artist Studio", id: "orpheo-artist-studio", version: "0.1", description: "Artist music project", copyright: "Orpheo", extension: "tfstudio" },
         onProjectSource: (id, buffer) => void waveforms.get(`project:${id}:${buffer.length}`, () => buffer).then((peaks) => timeline.setSource({ id }, peaks)),
         onProjectOpen: ({ missing }) => { if (missing.length) setError("Some project audio files are missing. Re-import them before continuing."); },
@@ -116,6 +120,7 @@ export default function MusicStudioPage() {
         toolbar.destroy();
         browser.destroy();
         mixer.destroy();
+        plugins.destroy();
         recorder.destroy();
         waveforms.destroy();
         timeline.destroy();
