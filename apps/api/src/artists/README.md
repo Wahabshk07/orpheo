@@ -38,3 +38,5 @@ Do not grant ADMIN to routine reviewers. Keep database access restricted and rec
 - Refresh sessions are re-authorized on every Artist Portal refresh.
 - Refresh tokens are HttpOnly in the Artist Studio BFF; access tokens are not persisted to localStorage or sessionStorage.
 - Operator review endpoints are protected independently from artist endpoints.
+
+- Rejecting or suspending an application revokes all active auth sessions in the same transaction. The user can sign in again with a restricted `APPLICANT` session to see the outcome; protected artist APIs remain denied.
