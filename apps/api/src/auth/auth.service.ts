@@ -117,13 +117,8 @@ export class AuthService {
     if (!user || user.status !== UserStatus.ACTIVE) throw new UnauthorizedException('Account is unavailable');
     if (user.roles.includes('ADMIN')) return 'ADMIN';
     if (user.roles.includes('OPERATOR')) return 'OPERATOR';
-    if (user.artistApplication?.status === 'PENDING_REVIEW' || user.artistApplication?.status === 'INFORMATION_REQUESTED') {
-      return 'APPLICANT';
-    }
-    if (user.artistApplication?.status === 'SUSPENDED') {
-      throw new ForbiddenException({ code: 'ARTIST_ACCESS_SUSPENDED', message: 'Artist Studio access is currently suspended.' });
-    }
     if (user.artistApplication?.status === 'APPROVED' && user.roles.includes('ARTIST')) return 'ARTIST';
+    if (user.artistApplication) return 'APPLICANT';
     throw new ForbiddenException({ code: 'NOT_AN_ARTIST_YET', message: 'You are not an artist yet. Your Orpheo account does not currently have an approved artist profile.' });
   }
 
