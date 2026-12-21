@@ -91,7 +91,7 @@ export class AuthService {
         throw error;
       }
     }
-    const webUrl = this.config.get<string>('ARTIST_WEB_URL', this.config.get<string>('WEB_URL', 'http://localhost:3001')).replace(/\\/$/, '');
+    const webUrl = this.config.get<string>('ARTIST_WEB_URL', this.config.get<string>('WEB_URL', 'http://localhost:3001')).replace(/\/$/, '');
     try {
       await this.email.sendArtistEmailVerification(email, `${webUrl}/verify-email?token=${encodeURIComponent(token)}`);
     } catch (error) {
