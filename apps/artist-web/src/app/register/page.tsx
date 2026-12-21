@@ -11,6 +11,8 @@ export default function RegisterPage() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [submitted, setSubmitted] = useState(false);
+  const [resendBusy, setResendBusy] = useState(false);
+  const [resendMessage, setResendMessage] = useState("");
   const [form, setForm] = useState({
     displayName: "", email: "", password: "", stageName: "", city: "Lahore", bio: "",
     instagramUrl: "", spotifyUrl: "", youtubeUrl: "", genres: [] as string[],
@@ -20,6 +22,21 @@ export default function RegisterPage() {
     ...current,
     genres: current.genres.includes(genre) ? current.genres.filter((item) => item !== genre) : [...current.genres, genre],
   }));
+
+  async function resendVerification() {
+    if (resendBusy || !form.email.trim()) return;
+    setResendBusy(true);
+    setResendMessage("");
+    try {
+      const result = await artistApiJson<{ message: string }>("/api/bff/auth/resend-verification", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: form.email.trim() }),
+      }, false);
+      setResendMessage(result.message);
+    } catch {
+      setResendMessage("We could not process that request right now. Please try again shortly.");
+    } finally { setResendBusy(false); }
+  }
 
   async function submit() {
     if (busy) return;
@@ -60,7 +77,9 @@ export default function RegisterPage() {
           <p className="muted" style={{ fontSize: 14, lineHeight: 1.8 }}>
             We’ve sent a verification link to your email address. Confirm your email to submit your artist application for review. You can then sign in to follow its status.
           </p>
-          <Link href="/login" className="primary" style={{ display: "inline-flex", marginTop: 18 }}>Continue to sign in</Link>
+          <button className="secondary" type="button" disabled={resendBusy} onClick={() => void resendVerification()} style={{ marginTop: 18 }}>{resendBusy ? "Sending…" : "Resend verification email"}</button>
+          {resendMessage && <p role="status" aria-live="polite" className="muted" style={{ fontSize: 13, marginTop: 10 }}>{resendMessage}</p>}
+          <p className="muted" style={{ fontSize: 13, marginTop: 16 }}>Already verified? <Link href="/login" style={{ color: "var(--accent)" }}>Continue to sign in</Link></p>
         </section>
       </main>
     );
