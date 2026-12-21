@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import type { FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { ArtistApiError, artistApiJson, refreshArtistSession } from "@/lib/api-client";
 
@@ -52,7 +53,7 @@ export default function PendingPage() {
     return () => { active = false; };
   }, [router]);
 
-  async function respond(event: React.FormEvent<HTMLFormElement>) {
+  async function respond(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (saving || message.trim().length < 3) return;
     setSaving(true);
