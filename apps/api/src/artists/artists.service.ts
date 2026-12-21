@@ -2,6 +2,7 @@ import { BadRequestException, ForbiddenException, Injectable, NotFoundException 
 import { ArtistApplicationStatus, UserRole } from '@prisma/client';
 import { PrismaService } from '../database/prisma.service';
 import { ReviewArtistApplicationDto } from './dto/review-artist-application.dto';
+import { UpsertArtistProfileDto } from './dto/upsert-artist-profile.dto';
 
 @Injectable()
 export class ArtistsService {
@@ -9,6 +10,23 @@ export class ArtistsService {
 
   getMyProfile(userId: string) {
     return this.prisma.artistProfile.findUnique({ where: { userId } });
+  }
+
+  upsertMyProfile(userId: string, dto: UpsertArtistProfileDto) {
+    const data = {
+      stageName: dto.stageName.trim(),
+      city: dto.city.trim(),
+      genres: [...new Set(dto.genres.map((genre) => genre.trim()).filter(Boolean))],
+      bio: dto.bio?.trim() || null,
+      instagramUrl: dto.instagramUrl?.trim() || null,
+      spotifyUrl: dto.spotifyUrl?.trim() || null,
+      youtubeUrl: dto.youtubeUrl?.trim() || null,
+    };
+    return this.prisma.artistProfile.upsert({
+      where: { userId },
+      create: { userId, ...data },
+      update: data,
+    });
   }
 
   listApplications(status?: string) {
