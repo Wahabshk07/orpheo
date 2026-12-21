@@ -11,6 +11,7 @@ System boundaries, state ownership and decisions. Keep diagrams aligned with sou
 - `overview.md` — Implementation/configuration; read with its owning feature.
 - `phase-1.md` — Implementation/configuration; read with its owning feature.
 - `phase-4-music.md` — Implementation/configuration; read with its owning feature.
+- `artist-studio-audio-engine.md` — DAW engine evaluation, licensing constraints and target Artist Studio audio architecture.
 
 ## Safe change workflow
 

@@ -68,7 +68,7 @@ export default function StudioPage() {
           <div className="eyebrow">YOUR WORKSPACE</div>
           <nav className="artist-nav" style={{ marginTop: 12 }}>
             <a className="active" href="/studio">Overview</a>
-            <a href="#profile">Artist profile</a>
+            <Link href="/studio/profile">Artist profile</Link>
             <Link href="/studio/music">Music studio</Link>
             <a href="#analytics">Analytics</a>
             <a href="#opportunities">Opportunities</a>
@@ -95,6 +95,7 @@ export default function StudioPage() {
                     <div className="eyebrow">ARTIST PROFILE</div>
                     <h2 style={{ fontSize: 20, margin: "10px 0 5px" }}>{profile?.stageName ?? "Complete your artist profile"}</h2>
                     <p className="muted" style={{ fontSize: 13, margin: 0 }}>{profile?.city ?? "Add your artist details to get started."}</p>
+                    <Link href="/studio/profile" className="secondary" style={{ display: "inline-flex", alignItems: "center", marginTop: 12 }}>Edit profile</Link>
                   </div>
                   <span className="muted" style={{ fontSize: 11 }}>Profile saved</span>
                 </div>

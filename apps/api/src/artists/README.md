@@ -7,6 +7,7 @@
 - `POST /api/v1/artists/portal/login` only issues a session to an approved artist, an operator or an admin. Pending, rejected, suspended and ordinary listener accounts are denied.
 - `POST /api/v1/artists/portal/refresh` rechecks the current database authorization state before rotating a refresh session.
 - `GET /api/v1/artists/me` requires an active session and either an approved artist application plus ARTIST role, or ADMIN role.
+- `PATCH /api/v1/artists/me` uses the same guards and validates/upserts the artist's own profile; the BFF exposes it at `/api/bff/artists/me`. Profile fields are normalized and genres are bounded to 12 unique values.
 
 ## Operator workflow
 - `GET /api/v1/artists/operator/applications` lists pending and information-requested applications by default.

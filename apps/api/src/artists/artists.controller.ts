@@ -1,4 +1,4 @@
-import { BadRequestException, Body, Controller, Get, Headers, Ip, Param, ParseUUIDPipe, Patch, Post, Query, Req, Res, UseGuards } from '@nestjs/common';
+import { BadRequestException, Body, Controller, Get, Headers, Ip, Param, ParseUUIDPipe, Patch, Post, Put, Query, Req, Res, UseGuards } from '@nestjs/common';
 import type { Request, Response } from 'express';
 import { AuthService } from '../auth/auth.service';
 import { LoginDto } from '../auth/dto/login.dto';
@@ -9,6 +9,7 @@ import { ArtistAccessGuard } from './guards/artist-access.guard';
 import { OperatorGuard } from './guards/operator.guard';
 import { ReviewArtistApplicationDto } from './dto/review-artist-application.dto';
 import { ArtistsService } from './artists.service';
+import { UpsertArtistProfileDto } from './dto/upsert-artist-profile.dto';
 
 const REFRESH_COOKIE = 'orpheo_artist_refresh';
 type AuthRequest = Request & { user: { userId: string } };
@@ -57,6 +58,12 @@ export class ArtistsController {
   @UseGuards(JwtAuthGuard, ArtistAccessGuard)
   @Get('me')
   getMyProfile(@Req() request: AuthRequest) { return this.artists.getMyProfile(request.user.userId); }
+
+  @UseGuards(JwtAuthGuard, ArtistAccessGuard)
+  @Put('me')
+  updateMyProfile(@Req() request: AuthRequest, @Body() dto: UpsertArtistProfileDto) {
+    return this.artists.upsertMyProfile(request.user.userId, dto);
+  }
 
   @UseGuards(JwtAuthGuard, OperatorGuard)
   @Get('operator/applications')
