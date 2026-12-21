@@ -63,6 +63,7 @@ model User {
   artistProfile ArtistProfile?
   sessions     AuthSession[]
   passwordResetTokens PasswordResetToken[]
+  artistEmailVerificationTokens ArtistEmailVerificationToken[]
   roomsCreated Room[]        @relation("RoomCreator")
   roomMemberships RoomMember[]
   roomInvitesCreated RoomInvite[] @relation("InviteCreator")
@@ -308,4 +309,19 @@ model PasswordResetToken {
 
   @@index([userId, expiresAt])
   @@map("password_reset_tokens")
+}
+
+
+model ArtistEmailVerificationToken {
+  id        String    @id @default(uuid()) @db.Uuid
+  userId    String    @map("user_id") @db.Uuid
+  tokenHash String    @unique @map("token_hash") @db.Char(64)
+  expiresAt DateTime  @map("expires_at") @db.Timestamptz(3)
+  usedAt    DateTime? @map("used_at") @db.Timestamptz(3)
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@index([userId, createdAt(sort: Desc)])
+  @@index([expiresAt])
+  @@map("artist_email_verification_tokens")
 }
