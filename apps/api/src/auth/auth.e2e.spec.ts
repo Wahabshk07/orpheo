@@ -173,6 +173,13 @@ describe('Authentication HTTP flow (integration)', () => {
       select: { id: true },
     });
     const applicationId = application.id;
+    await request(server!)
+      .post('/api/v1/artists/portal/verify-email')
+      .set('Origin', origin)
+      .send({ token: verificationToken })
+      .expect(201)
+      .expect(({ body }) => expect(body.verified).toBe(true));
+    expect(await prisma!.artistApplication.count({ where: { id: applicationId } })).toBe(1);
 
     const applicantLogin = await request(server!)
       .post('/api/v1/artists/portal/login')
