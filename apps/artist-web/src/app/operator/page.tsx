@@ -11,6 +11,8 @@ type Application = {
   id: string;
   status: string;
   submittedAt: string;
+  operatorNote: string | null;
+  reviews: { action: string; note: string | null; createdAt: string }[];
   user: {
     id: string;
     email: string;
@@ -28,6 +30,7 @@ export default function OperatorPage() {
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState("");
+  const [notes, setNotes] = useState<Record<string, string>>({});
 
   const fetchApplications = useCallback(async () => {
     const session = await refreshArtistSession();
@@ -53,7 +56,7 @@ export default function OperatorPage() {
     return () => { active = false; };
   }, [fetchApplications]);
 
-  async function review(applicationId: string, action: string) {
+  async function review(applicationId: string, action: string, note?: string) {
     if (busy) return;
     setBusy(applicationId + action);
     setError("");
@@ -61,7 +64,7 @@ export default function OperatorPage() {
       await artistApiJson("/api/bff/operator/applications", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ applicationId, action }),
+        body: JSON.stringify({ applicationId, action, ...(note ? { note } : {}) }),
       });
       setItems(await fetchApplications());
     } catch (cause) {
@@ -113,15 +116,23 @@ export default function OperatorPage() {
                     <span className="muted" style={{ fontSize: 11 }}>Submitted {new Date(application.submittedAt).toLocaleDateString()}</span>
                   </div>
                   <p style={{ fontSize: 13, lineHeight: 1.6 }}>{application.user.artistProfile?.bio || "No biography provided."}</p>
+                  {application.operatorNote && <p className="muted" style={{ fontSize: 12, lineHeight: 1.6 }}>Latest operator note: {application.operatorNote}</p>}
+                  {application.reviews.filter((review) => review.action === "ARTIST_RESPONSE").map((review) => (
+                    <p key={review.createdAt} className="muted" style={{ fontSize: 12, lineHeight: 1.6 }}>Artist response: {review.note}</p>
+                  ))}
                   <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>{(application.user.artistProfile?.genres ?? []).map((genre) => <span className="genre" key={genre}>{genre}</span>)}</div>
                   <div style={{ display: "flex", gap: 14, flexWrap: "wrap", fontSize: 12, marginTop: 14 }}>
                     {application.user.artistProfile?.instagramUrl && <a href={application.user.artistProfile.instagramUrl} target="_blank" rel="noreferrer">Instagram ↗</a>}
                     {application.user.artistProfile?.spotifyUrl && <a href={application.user.artistProfile.spotifyUrl} target="_blank" rel="noreferrer">Spotify ↗</a>}
                     {application.user.artistProfile?.youtubeUrl && <a href={application.user.artistProfile.youtubeUrl} target="_blank" rel="noreferrer">YouTube ↗</a>}
                   </div>
-                  <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 18 }}>
+                  <div className="field" style={{ marginTop: 18 }}>
+                    <label htmlFor={`note-${application.id}`}>Note for the artist (required when requesting information)</label>
+                    <textarea id={`note-${application.id}`} value={notes[application.id] ?? ""} onChange={(event) => setNotes((current) => ({ ...current, [application.id]: event.target.value }))} maxLength={2000} placeholder="Explain what information is needed…" />
+                  </div>
+                  <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 12 }}>
                     <button className="primary" disabled={!!busy} onClick={() => void review(application.id, "APPROVE")}>{busy === application.id + "APPROVE" ? "Approving…" : "Approve artist"}</button>
-                    <button className="secondary" disabled={!!busy} onClick={() => void review(application.id, "REQUEST_INFORMATION")}>Request information</button>
+                    <button className="secondary" disabled={!!busy || (notes[application.id] ?? "").trim().length < 3} onClick={() => void review(application.id, "REQUEST_INFORMATION", notes[application.id])}>Request information</button>
                     <button className="secondary" disabled={!!busy} onClick={() => void review(application.id, "REJECT")}>Reject</button>
                   </div>
                 </article>
