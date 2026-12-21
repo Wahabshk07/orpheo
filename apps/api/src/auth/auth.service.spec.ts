@@ -69,6 +69,32 @@ describe('AuthService', () => {
     expect(email.sendArtistEmailVerification).not.toHaveBeenCalled();
   });
 
+  it('holds an existing unverified listener outside the review queue until email confirmation', async () => {
+    const password = 'valid-existing-password';
+    const tx = {
+      user: { findUnique: jest.fn().mockResolvedValue({
+        id: 'unverified-listener', passwordHash: await argon2.hash(password), status: 'ACTIVE',
+        emailVerifiedAt: null, artistApplication: null, artistProfile: null,
+      }), create: jest.fn() },
+      artistProfile: { create: jest.fn().mockResolvedValue({}) },
+      artistApplication: { create: jest.fn() },
+    };
+    prisma.$transaction.mockImplementation((work: (client: typeof tx) => unknown) => work(tx));
+    prisma.artistEmailVerificationToken.findFirst.mockResolvedValue(null);
+    prisma.artistEmailVerificationToken.deleteMany.mockResolvedValue({ count: 0 });
+    prisma.artistEmailVerificationToken.create.mockResolvedValue({});
+
+    const result = await service.registerArtistApplication({
+      email: 'listener@example.com', password, displayName: 'Listener',
+      stageName: 'Artist Name', city: 'Lahore', genres: ['Pop'],
+    });
+
+    expect(result.status).toBe('EMAIL_VERIFICATION_REQUIRED');
+    expect(tx.user.create).not.toHaveBeenCalled();
+    expect(tx.artistApplication.create).not.toHaveBeenCalled();
+    expect(email.sendArtistEmailVerification).toHaveBeenCalled();
+  });
+
   it('does not reveal whether a resend address exists and throttles repeat sends', async () => {
     prisma.user.findUnique.mockResolvedValue(null);
     await expect(service.resendArtistEmailVerification('unknown@example.com')).resolves.toBeUndefined();
