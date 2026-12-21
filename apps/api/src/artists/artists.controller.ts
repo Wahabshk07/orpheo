@@ -9,6 +9,7 @@ import { ArtistAccessGuard } from './guards/artist-access.guard';
 import { OperatorGuard } from './guards/operator.guard';
 import { ReviewArtistApplicationDto } from './dto/review-artist-application.dto';
 import { ArtistsService } from './artists.service';
+import { RespondArtistInformationDto } from './dto/respond-artist-information.dto';
 
 const REFRESH_COOKIE = 'orpheo_artist_refresh';
 type AuthRequest = Request & { user: { userId: string } };
@@ -52,6 +53,18 @@ export class ArtistsController {
     await this.auth.logout(request.cookies?.[REFRESH_COOKIE] as string | undefined);
     response.clearCookie(REFRESH_COOKIE, { httpOnly: true, secure: process.env.NODE_ENV === 'production', sameSite: 'lax', path: '/api/v1/artists/portal' });
     return { success: true };
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Get('portal/application')
+  getMyApplication(@Req() request: AuthRequest) {
+    return this.artists.getMyApplication(request.user.userId);
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Post('portal/application/respond')
+  respondToInformationRequest(@Req() request: AuthRequest, @Body() dto: RespondArtistInformationDto) {
+    return this.artists.respondToInformationRequest(request.user.userId, dto.message);
   }
 
   @UseGuards(JwtAuthGuard, ArtistAccessGuard)
