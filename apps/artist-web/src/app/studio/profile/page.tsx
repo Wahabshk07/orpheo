@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { FormEvent, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
+import type { FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { ArtistApiError, artistApiJson, refreshArtistSession } from "@/lib/api-client";
 
@@ -67,7 +68,7 @@ export default function ArtistProfilePage() {
     setSaved(false);
     setError("");
     try {
-      const updated = await artistApiJson<ArtistProfile>("/api/bff/artists/me", {
+      await artistApiJson<ArtistProfile>("/api/bff/artists/me", {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
