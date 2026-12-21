@@ -8,7 +8,7 @@ CREATE TABLE "artist_email_verification_tokens" (
   CONSTRAINT "artist_email_verification_tokens_pkey" PRIMARY KEY ("id")
 );
 CREATE UNIQUE INDEX "artist_email_verification_tokens_token_hash_key" ON "artist_email_verification_tokens"("token_hash");
-CREATE INDEX "artist_email_verification_tokens_user_id_created_at_idx" ON "artist_email_verification_tokens"("user_id", "created_at" DESC);
+CREATE UNIQUE INDEX "artist_email_verification_tokens_user_id_key" ON "artist_email_verification_tokens"("user_id");
 CREATE INDEX "artist_email_verification_tokens_expires_at_idx" ON "artist_email_verification_tokens"("expires_at");
 ALTER TABLE "artist_email_verification_tokens" ADD CONSTRAINT "artist_email_verification_tokens_user_id_fkey"
   FOREIGN KEY ("user_id") REFERENCES "users"("id") ON DELETE CASCADE ON UPDATE CASCADE;
