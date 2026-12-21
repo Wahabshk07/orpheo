@@ -3,7 +3,8 @@ import {
 } from '@nestjs/common';
 import { MusicProvider, Prisma, RoomMemberRole, PlaybackStatus, UserStatus } from '@prisma/client';
 import { PrismaService } from '../database/prisma.service';
-import { MUSIC_STORAGE, MusicStoragePort } from './music-storage.port';
+import { MUSIC_STORAGE } from './music-storage.port';
+import type { MusicStoragePort } from './music-storage.port';
 import { MusicProviderRegistry } from './music-provider.registry';
 import { MusicSearchDto } from './dto/music-search.dto';
 import { PlaybackCommandDto } from './dto/playback-command.dto';
