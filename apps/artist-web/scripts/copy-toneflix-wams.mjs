@@ -1,10 +1,9 @@
-import { cp, mkdir, realpath, rm } from "node:fs/promises";
+import { cp, mkdir, rm } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-const studioEntry = fileURLToPath(import.meta.resolve("@toneflix/studio"));
-const studioRoot = resolve(dirname(studioEntry), "..");
-const wamsRoot = await realpath(resolve(studioRoot, "node_modules", "@toneflix", "studio-wams"));
+const wamsEntry = fileURLToPath(import.meta.resolve("@toneflix/studio-wams"));
+const wamsRoot = resolve(dirname(wamsEntry), "..");
 const source = resolve(wamsRoot, "plugins");
 const destination = resolve(process.cwd(), "public", "studio-wams");
 
