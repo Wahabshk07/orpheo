@@ -11,6 +11,7 @@ export default function RegisterPage() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [submitted, setSubmitted] = useState(false);
+  const [needsEmailVerification, setNeedsEmailVerification] = useState(false);
   const [resendBusy, setResendBusy] = useState(false);
   const [resendMessage, setResendMessage] = useState("");
   const [form, setForm] = useState({
@@ -43,7 +44,7 @@ export default function RegisterPage() {
     setBusy(true);
     setError("");
     try {
-      await artistApiJson("/api/bff/auth/register", {
+      const result = await artistApiJson<{ status: string }>("/api/bff/auth/register", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -59,6 +60,7 @@ export default function RegisterPage() {
           youtubeUrl: form.youtubeUrl || undefined,
         }),
       }, false);
+      setNeedsEmailVerification(result.status === "EMAIL_VERIFICATION_REQUIRED");
       setSubmitted(true);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "We couldn't submit your application. Please try again.");
@@ -72,12 +74,12 @@ export default function RegisterPage() {
       <main style={{ maxWidth: 600, margin: "10vh auto", padding: "0 22px" }}>
         <Link href="/" className="artist-brand">orpheo</Link>
         <section className="panel" style={{ marginTop: 48, padding: 28 }}>
-          <div className="eyebrow">CHECK YOUR EMAIL</div>
-          <h1 className="display" style={{ fontSize: 42, margin: "12px 0" }}>Verify your email address.</h1>
+          <div className="eyebrow">{needsEmailVerification ? "CHECK YOUR EMAIL" : "APPLICATION SUBMITTED"}</div>
+          <h1 className="display" style={{ fontSize: 42, margin: "12px 0" }}>{needsEmailVerification ? "Verify your email address." : "You’re on your way."}</h1>
           <p className="muted" style={{ fontSize: 14, lineHeight: 1.8 }}>
-            We’ve sent a verification link to your email address. Confirm your email to submit your artist application for review. You can then sign in to follow its status.
+            {needsEmailVerification ? "We’ve sent a verification link to your email address. Confirm your email to submit your artist application for review. You can then sign in to follow its status." : "Your verified email allowed us to submit your artist application. Sign in to follow its status and respond if the Orpheo team requests more information."}
           </p>
-          <button className="secondary" type="button" disabled={resendBusy} onClick={() => void resendVerification()} style={{ marginTop: 18 }}>{resendBusy ? "Sending…" : "Resend verification email"}</button>
+          {needsEmailVerification && <button className="secondary" type="button" disabled={resendBusy} onClick={() => void resendVerification()} style={{ marginTop: 18 }}>{resendBusy ? "Sending…" : "Resend verification email"}</button>}
           {resendMessage && <p role="status" aria-live="polite" className="muted" style={{ fontSize: 13, marginTop: 10 }}>{resendMessage}</p>}
           <p className="muted" style={{ fontSize: 13, marginTop: 16 }}>Already verified? <Link href="/login" style={{ color: "var(--accent)" }}>Continue to sign in</Link></p>
         </section>
