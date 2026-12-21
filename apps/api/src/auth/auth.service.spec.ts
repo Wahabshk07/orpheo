@@ -1,4 +1,5 @@
 import { UnauthorizedException } from '@nestjs/common';
+import { createHash } from 'node:crypto';
 import * as argon2 from 'argon2';
 import { AuthService } from './auth.service';
 
@@ -7,16 +8,81 @@ describe('AuthService', () => {
     user: { findUnique: jest.fn(), create: jest.fn(), findUniqueOrThrow: jest.fn() },
     authSession: { create: jest.fn(), findUnique: jest.fn(), updateMany: jest.fn() },
     passwordResetToken: { deleteMany: jest.fn(), create: jest.fn(), findUnique: jest.fn(), findFirst: jest.fn(), updateMany: jest.fn() },
+    artistEmailVerificationToken: { deleteMany: jest.fn(), create: jest.fn(), findUnique: jest.fn(), findFirst: jest.fn(), updateMany: jest.fn() },
     $transaction: jest.fn(),
   };
   const jwt = { signAsync: jest.fn().mockResolvedValue('access-token') };
-  const email = { sendPasswordReset: jest.fn().mockResolvedValue(undefined) };
+  const email = { sendPasswordReset: jest.fn().mockResolvedValue(undefined), sendArtistEmailVerification: jest.fn().mockResolvedValue(undefined) };
   const config = { get: jest.fn().mockReturnValue('http://localhost:3000') };
   let service: AuthService;
 
   beforeEach(() => {
     jest.clearAllMocks();
     service = new AuthService(prisma as never, jwt as never, email as never, config as never);
+  });
+
+  it('creates no reviewable application until a new artist verifies email ownership', async () => {
+    const tx = {
+      user: { findUnique: jest.fn().mockResolvedValue(null), create: jest.fn().mockResolvedValue({ id: 'new-artist' }) },
+      artistProfile: { create: jest.fn().mockResolvedValue({}) },
+      artistApplication: { create: jest.fn() },
+    };
+    prisma.$transaction.mockImplementation((work: (client: typeof tx) => unknown) => work(tx));
+    prisma.artistEmailVerificationToken.findFirst.mockResolvedValue(null);
+    prisma.artistEmailVerificationToken.deleteMany.mockResolvedValue({ count: 0 });
+    prisma.artistEmailVerificationToken.create.mockImplementation(async ({ data }) => {
+      expect(data.tokenHash).toMatch(/^[a-f0-9]{64}$/);
+      expect(data.expiresAt.getTime()).toBeGreaterThan(Date.now());
+      return {};
+    });
+
+    const result = await service.registerArtistApplication({
+      email: 'NEW@EXAMPLE.COM', password: 'valid-password-123', displayName: 'New Artist',
+      stageName: 'Stage', city: 'Lahore', genres: ['Pop'],
+    });
+
+    expect(result.status).toBe('EMAIL_VERIFICATION_REQUIRED');
+    expect(tx.artistApplication.create).not.toHaveBeenCalled();
+    expect(email.sendArtistEmailVerification).toHaveBeenCalledWith('new@example.com', expect.stringContaining('/verify-email?token='));
+  });
+
+  it('creates exactly one pending application when a valid email token is verified', async () => {
+    const rawToken = 'one-time-verification-token-123456';
+    const tokenHash = createHash('sha256').update(rawToken).digest('hex');
+    const tx = {
+      artistEmailVerificationToken: {
+        findUnique: jest.fn().mockResolvedValue({ id: 'token-1', userId: 'artist-1', usedAt: null, expiresAt: new Date(Date.now() + 60_000) }),
+        updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+        deleteMany: jest.fn().mockResolvedValue({ count: 0 }),
+      },
+      user: {
+        findUniqueOrThrow: jest.fn().mockResolvedValue({ emailVerifiedAt: null, artistApplication: null, artistProfile: { id: 'profile-1' } }),
+        update: jest.fn().mockResolvedValue({}),
+      },
+      artistApplication: { create: jest.fn().mockResolvedValue({ id: 'application-1' }) },
+    };
+    prisma.$transaction.mockImplementation((work: (client: typeof tx) => unknown) => work(tx));
+
+    await expect(service.verifyArtistEmail(rawToken)).resolves.toEqual({ verified: true, status: 'PENDING_REVIEW' });
+    expect(tx.artistEmailVerificationToken.findUnique).toHaveBeenCalledWith({ where: { tokenHash } });
+    expect(tx.artistEmailVerificationToken.updateMany).toHaveBeenCalledWith(expect.objectContaining({
+      where: { id: 'token-1', usedAt: null, expiresAt: { gt: expect.any(Date) } },
+    }));
+    expect(tx.user.update).toHaveBeenCalledWith({ where: { id: 'artist-1' }, data: { emailVerifiedAt: expect.any(Date) } });
+    expect(tx.artistApplication.create).toHaveBeenCalledWith({ data: { userId: 'artist-1', status: 'PENDING_REVIEW' } });
+  });
+
+  it('rejects a replayed or expired email verification token', async () => {
+    const tx = {
+      artistEmailVerificationToken: {
+        findUnique: jest.fn().mockResolvedValue({ id: 'token-1', userId: 'artist-1', usedAt: new Date(), expiresAt: new Date(Date.now() + 60_000) }),
+        updateMany: jest.fn(),
+      },
+    };
+    prisma.$transaction.mockImplementation((work: (client: typeof tx) => unknown) => work(tx));
+    await expect(service.verifyArtistEmail('replayed-token-value-123456789'))
+      .rejects.toBeInstanceOf(UnauthorizedException);
+    expect(tx.artistEmailVerificationToken.updateMany).not.toHaveBeenCalled();
   });
 
   it('issues a restricted applicant session for an information-requested application', async () => {
