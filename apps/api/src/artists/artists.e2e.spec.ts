@@ -12,7 +12,7 @@ import { PrismaService } from '../database/prisma.service';
 describe('Artist application review HTTP flow (integration)', () => {
   let app: INestApplication | undefined;
   let server: ReturnType<INestApplication['getHttpServer']> | undefined;
-  let prisma: PrismaService;
+  let prisma: PrismaService | undefined;
   const artistEmail = `artist-${randomUUID()}@example.com`;
   const operatorEmail = `operator-${randomUUID()}@example.com`;
   const password = 'Orpheo-test-password-2026';
@@ -29,9 +29,7 @@ describe('Artist application review HTTP flow (integration)', () => {
   });
 
   afterAll(async () => {
-    if (prisma) {
-      await prisma.user.deleteMany({ where: { email: { in: [artistEmail, operatorEmail] } } });
-    }
+    if (prisma) await prisma.user.deleteMany({ where: { email: { in: [artistEmail, operatorEmail] } } });
     await app?.close();
   });
 
