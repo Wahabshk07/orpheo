@@ -197,6 +197,15 @@ export default function MusicStudioPage() {
           <span className="eyebrow">ORPHEO MUSIC WORKSPACE</span>
         </header>
         <section className="artist-content" style={{ maxWidth: 1500 }}>
+          {!authorized ? (
+            <div className="panel" role="status">
+              <p className="muted" style={{ fontSize: 13, margin: 0 }}>
+                {loading ? "Verifying your Artist Studio access…" : "Artist Studio access could not be verified."}
+              </p>
+              {error && <p role="alert" style={{ fontSize: 13, marginBottom: 0 }}>{error}</p>}
+            </div>
+          ) : (
+            <>
           <div className="eyebrow">CREATE / RECORD / ARRANGE</div>
           <h1 className="display" style={{ fontSize: 44, margin: "12px 0" }}>Music studio</h1>
           <p className="muted" style={{ fontSize: 14, lineHeight: 1.7 }}>Record takes, arrange tracks, shape your sound and export a project or WAV mix.</p>
@@ -225,6 +234,8 @@ export default function MusicStudioPage() {
           <div ref={toolbarHost} style={{ minHeight: 48, marginTop: 8 }} />
           <div ref={timelineHost} style={{ minHeight: 480, height: "min(62vh, 760px)", overflow: "hidden", border: "1px solid var(--line)", borderRadius: 12, background: "#111318" }} />
           <p className="muted" style={{ fontSize: 11, lineHeight: 1.7, marginTop: 12 }}>Experimental preview: projects and recordings currently stay in this browser session. Use the toolbar&apos;s project export to save a local copy. Private cloud projects, autosave and release publishing are separate implementation phases.</p>
+            </>
+          )}
         </section>
       </main>
     </div>
