@@ -162,6 +162,12 @@ importers:
       '@next/env':
         specifier: ^16.0.0
         version: 16.4.6
+      '@toneflix/studio':
+        specifier: 0.8.1
+        version: 0.8.1
+      '@toneflix/studio-wams':
+        specifier: 0.8.1
+        version: 0.8.1
       next:
         specifier: ^16.0.0
         version: 16.4.6(@babel/core@7.29.16)(@playwright/test@1.65.1)(@types/node@22.20.7)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -192,7 +198,7 @@ importers:
         version: 9.39.5(jiti@2.7.0)
       eslint-config-next:
         specifier: ^16.0.0
-        version: 16.4.6(eslint@9.39.5(jiti@2.7.0))(typescript@5.9.3)
+        version: 16.4.6(@typescript-eslint/parser@8.74.0(eslint@9.39.5(jiti@2.7.0))(typescript@5.9.3))(eslint@9.39.5(jiti@2.7.0))(typescript@5.9.3)
       typescript:
         specifier: ^5.9.3
         version: 5.9.3
@@ -284,7 +290,7 @@ importers:
         version: 9.39.5(jiti@2.7.0)
       eslint-config-next:
         specifier: ^16.0.0
-        version: 16.4.6(@typescript-eslint/parser@8.74.0(eslint@9.39.5(jiti@2.7.0))(typescript@5.9.3))(eslint@9.39.5(jiti@2.7.0))(typescript@5.9.3)
+        version: 16.4.6(eslint@9.39.5(jiti@2.7.0))(typescript@5.9.3)
       typescript:
         specifier: ^5.9.3
         version: 5.9.3
@@ -2909,6 +2915,50 @@ packages:
   '@tokenizer/token@0.3.0':
     resolution: {integrity: sha512-OvjF+z51L3ov0OyAU0duzsYuvO01PH7x4t6DJx+guahgTnBHkhJdG7soQeTSFLWN3efnHyibZ4Z8l2EuWwJN3A==}
 
+  '@toneflix/studio-audio@0.8.1':
+    resolution: {integrity: sha512-iqwzpPW/HXrGrlgisX2o/l8j2+2shTPQ80EF3V9/heUYtj9HkO6RVtVCf1/SFPKW6sEaSoFfDF48RRCKtLWLxQ==}
+    engines: {node: '>=22.18'}
+
+  '@toneflix/studio-controls@0.8.1':
+    resolution: {integrity: sha512-prbPFLls0tSjLM1pY+d/lw7dt5qXPvY5LiT0KlFEQng1NdmHj1z3j2oparUVAouO7DeFPb9TrbFYbuWWWchZlA==}
+    engines: {node: '>=22.18'}
+
+  '@toneflix/studio-core@0.8.1':
+    resolution: {integrity: sha512-XUleGdneMRoQUDm1JnIXJqYu4HQHY1+x3AJsKbKAYEDlpXrIvVKypCO0u4B8diTD3mJaB95sM5pEIJy1yRojXA==}
+    engines: {node: '>=22.18'}
+
+  '@toneflix/studio-exchange@0.8.1':
+    resolution: {integrity: sha512-POmGFN/VBuNmVwcuaorr9/5aFQy+vCMNMmbQw/zC/uGHlSvl5W4XUNpbIMwXgdtHftcn+z/pRvg4x34obCK1QA==}
+    engines: {node: '>=22.18'}
+
+  '@toneflix/studio-plugins@0.8.1':
+    resolution: {integrity: sha512-4OlzGMJx83L+3CdcfCE/P/lgX18mtcGtyapJHQfn6lQgLPPyVz2yOlb9H5OxUsMmVgHGO5a7BOgHlGmBimWokA==}
+    engines: {node: '>=22.18'}
+
+  '@toneflix/studio-recorder@0.8.1':
+    resolution: {integrity: sha512-b3tIwbhLbBXeb/+6nA4ByBxwQoozms42FO8lg/7iciq8biD146MOGh/+q6KokGMl69nHn8YcLVPeOdDRWuZfMw==}
+    engines: {node: '>=22.18'}
+
+  '@toneflix/studio-sync@0.8.1':
+    resolution: {integrity: sha512-/WoYfdWla7B2awslOw1Yu4e+J+4X2mQPq14MeO4wrp+zn2HACB0DRKOlW8un5Skp+pAdG/0xmCNveOg/iBRtcA==}
+    engines: {node: '>=22.18'}
+
+  '@toneflix/studio-timeline@0.8.1':
+    resolution: {integrity: sha512-sEJJU10w1RN4uris+JVJxzD/3h0ewaGJ6fog6+8u/TjXSIOEOKWBxzyOZUPxRvR+qxZwcCWsD6OIrrCiIdzYUQ==}
+    engines: {node: '>=22.18'}
+
+  '@toneflix/studio-wams@0.8.1':
+    resolution: {integrity: sha512-ZdGpruH50yrU6wgr5z+YB0zce+SrXMnke7q3PvuqpXZddjXo1G6UMeMpqBYGd0ciTqDSxhluulse05Kjyi156g==}
+    engines: {node: '>=22.18'}
+
+  '@toneflix/studio-waveforms@0.8.1':
+    resolution: {integrity: sha512-0+UZlUVAr282E4r947gSAOs9lBoi1RxugH9rhvkfTc3npD8K+TGBD0rmtpXk2Ich+9wxb3V7s7L5KtwyKhAV1A==}
+    engines: {node: '>=22.18'}
+
+  '@toneflix/studio@0.8.1':
+    resolution: {integrity: sha512-CdEnSu6iL86t7fxt6kDtCeuRzp6Db7BblHmuKZ/STAJTl7luwNVTZCZGo7S+qCenSJkPLp36mL1kvJgEnZfzPQ==}
+    engines: {node: '>=22.18'}
+
   '@tsconfig/node10@1.0.14':
     resolution: {integrity: sha512-UzoEnKAHteIy/qT3dM0eyyviwfJzEDnrLKALKCvu0ToklMLgiDW5waEu/0Pl+6w4nBxGIaUskiFg7NzvQpPs0g==}
 
@@ -4396,6 +4446,7 @@ packages:
   doc-path@4.1.4:
     resolution: {integrity: sha512-yw5D++UCIB6a033PvQaUvSpW2QuKW0+DOId763n0Q4z3brxS7G8oQr8yBQ1nQFkognKrAVrV6I55TLeU9cfXTg==}
     engines: {node: '>=16'}
+    deprecated: 'SECURITY ADVISORY: Please upgrade to 4.3.0 or later as soon as possible.'
 
   doctrine@2.1.0:
     resolution: {integrity: sha512-35mSku4ZXK0vfCuHEDAwt55dg2jNajHZ1odvF+8SSr82EsZY4QmXfuWso8oEd8zRhVObSN18aM0CjSdoBX7zIw==}
@@ -11616,6 +11667,68 @@ snapshots:
 
   '@tokenizer/token@0.3.0': {}
 
+  '@toneflix/studio-audio@0.8.1':
+    dependencies:
+      '@toneflix/studio-core': 0.8.1
+
+  '@toneflix/studio-controls@0.8.1':
+    dependencies:
+      '@toneflix/studio-audio': 0.8.1
+      '@toneflix/studio-core': 0.8.1
+      '@toneflix/studio-exchange': 0.8.1
+      '@toneflix/studio-plugins': 0.8.1
+      '@toneflix/studio-recorder': 0.8.1
+      '@toneflix/studio-sync': 0.8.1
+      '@toneflix/studio-timeline': 0.8.1
+
+  '@toneflix/studio-core@0.8.1': {}
+
+  '@toneflix/studio-exchange@0.8.1':
+    dependencies:
+      '@toneflix/studio-audio': 0.8.1
+      '@toneflix/studio-core': 0.8.1
+      '@toneflix/studio-plugins': 0.8.1
+      '@toneflix/studio-timeline': 0.8.1
+
+  '@toneflix/studio-plugins@0.8.1':
+    dependencies:
+      '@toneflix/studio-audio': 0.8.1
+      '@toneflix/studio-core': 0.8.1
+
+  '@toneflix/studio-recorder@0.8.1':
+    dependencies:
+      '@toneflix/studio-audio': 0.8.1
+      '@toneflix/studio-core': 0.8.1
+
+  '@toneflix/studio-sync@0.8.1':
+    dependencies:
+      '@toneflix/studio-audio': 0.8.1
+      '@toneflix/studio-core': 0.8.1
+
+  '@toneflix/studio-timeline@0.8.1':
+    dependencies:
+      '@toneflix/studio-core': 0.8.1
+      '@toneflix/studio-waveforms': 0.8.1
+
+  '@toneflix/studio-wams@0.8.1': {}
+
+  '@toneflix/studio-waveforms@0.8.1':
+    dependencies:
+      '@toneflix/studio-core': 0.8.1
+
+  '@toneflix/studio@0.8.1':
+    dependencies:
+      '@toneflix/studio-audio': 0.8.1
+      '@toneflix/studio-controls': 0.8.1
+      '@toneflix/studio-core': 0.8.1
+      '@toneflix/studio-exchange': 0.8.1
+      '@toneflix/studio-plugins': 0.8.1
+      '@toneflix/studio-recorder': 0.8.1
+      '@toneflix/studio-sync': 0.8.1
+      '@toneflix/studio-timeline': 0.8.1
+      '@toneflix/studio-wams': 0.8.1
+      '@toneflix/studio-waveforms': 0.8.1
+
   '@tsconfig/node10@1.0.14': {}
 
   '@tsconfig/node12@1.0.11': {}
@@ -13477,7 +13590,7 @@ snapshots:
       '@next/eslint-plugin-next': 16.4.6(eslint@9.39.5(jiti@2.7.0))
       eslint: 9.39.5(jiti@2.7.0)
       eslint-import-resolver-node: 0.3.10
-      eslint-import-resolver-typescript: 3.10.1(eslint-plugin-import@2.32.0)(eslint@9.39.5(jiti@2.7.0))
+      eslint-import-resolver-typescript: 3.10.1(eslint-plugin-import@2.32.0(@typescript-eslint/parser@8.74.0(eslint@9.39.5(jiti@2.7.0))(typescript@5.9.3))(eslint@9.39.5(jiti@2.7.0)))(eslint@9.39.5(jiti@2.7.0))
       eslint-plugin-import: 2.32.0(@typescript-eslint/parser@8.74.0(eslint@9.39.5(jiti@2.7.0))(typescript@5.9.3))(eslint-import-resolver-typescript@3.10.1)(eslint@9.39.5(jiti@2.7.0))
       eslint-plugin-jsx-a11y: 6.10.2(eslint@9.39.5(jiti@2.7.0))
       eslint-plugin-react: 7.37.5(eslint@9.39.5(jiti@2.7.0))
@@ -13522,7 +13635,7 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  eslint-import-resolver-typescript@3.10.1(eslint-plugin-import@2.32.0)(eslint@9.39.5(jiti@2.7.0)):
+  eslint-import-resolver-typescript@3.10.1(eslint-plugin-import@2.32.0(@typescript-eslint/parser@8.74.0(eslint@9.39.5(jiti@2.7.0))(typescript@5.9.3))(eslint@9.39.5(jiti@2.7.0)))(eslint@9.39.5(jiti@2.7.0)):
     dependencies:
       '@nolyfill/is-core-module': 1.0.39
       debug: 4.4.3(supports-color@8.1.1)
@@ -13537,11 +13650,36 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  eslint-module-utils@2.14.0(@typescript-eslint/parser@8.74.0(eslint@9.39.5(jiti@2.7.0))(typescript@5.9.3))(eslint-import-resolver-node@0.3.10)(eslint-import-resolver-typescript@3.10.1)(eslint@9.39.5(jiti@2.7.0)):
+  eslint-import-resolver-typescript@3.10.1(eslint-plugin-import@2.32.0)(eslint@9.39.5(jiti@2.7.0)):
+    dependencies:
+      '@nolyfill/is-core-module': 1.0.39
+      debug: 4.4.3(supports-color@8.1.1)
+      eslint: 9.39.5(jiti@2.7.0)
+      get-tsconfig: 4.14.3
+      is-bun-module: 2.0.0
+      stable-hash: 0.0.5
+      tinyglobby: 0.2.17
+      unrs-resolver: 1.13.0
+    optionalDependencies:
+      eslint-plugin-import: 2.32.0(eslint-import-resolver-typescript@3.10.1)(eslint@9.39.5(jiti@2.7.0))
+    transitivePeerDependencies:
+      - supports-color
+
+  eslint-module-utils@2.14.0(@typescript-eslint/parser@8.74.0(eslint@9.39.5(jiti@2.7.0))(typescript@5.9.3))(eslint-import-resolver-node@0.3.10)(eslint-import-resolver-typescript@3.10.1(eslint-plugin-import@2.32.0(@typescript-eslint/parser@8.74.0(eslint@9.39.5(jiti@2.7.0))(typescript@5.9.3))(eslint@9.39.5(jiti@2.7.0)))(eslint@9.39.5(jiti@2.7.0)))(eslint@9.39.5(jiti@2.7.0)):
     dependencies:
       debug: 3.2.7
     optionalDependencies:
       '@typescript-eslint/parser': 8.74.0(eslint@9.39.5(jiti@2.7.0))(typescript@5.9.3)
+      eslint: 9.39.5(jiti@2.7.0)
+      eslint-import-resolver-node: 0.3.10
+      eslint-import-resolver-typescript: 3.10.1(eslint-plugin-import@2.32.0(@typescript-eslint/parser@8.74.0(eslint@9.39.5(jiti@2.7.0))(typescript@5.9.3))(eslint@9.39.5(jiti@2.7.0)))(eslint@9.39.5(jiti@2.7.0))
+    transitivePeerDependencies:
+      - supports-color
+
+  eslint-module-utils@2.14.0(eslint-import-resolver-node@0.3.10)(eslint-import-resolver-typescript@3.10.1)(eslint@9.39.5(jiti@2.7.0)):
+    dependencies:
+      debug: 3.2.7
+    optionalDependencies:
       eslint: 9.39.5(jiti@2.7.0)
       eslint-import-resolver-node: 0.3.10
       eslint-import-resolver-typescript: 3.10.1(eslint-plugin-import@2.32.0)(eslint@9.39.5(jiti@2.7.0))
@@ -13559,7 +13697,7 @@ snapshots:
       doctrine: 2.1.0
       eslint: 9.39.5(jiti@2.7.0)
       eslint-import-resolver-node: 0.3.10
-      eslint-module-utils: 2.14.0(@typescript-eslint/parser@8.74.0(eslint@9.39.5(jiti@2.7.0))(typescript@5.9.3))(eslint-import-resolver-node@0.3.10)(eslint-import-resolver-typescript@3.10.1)(eslint@9.39.5(jiti@2.7.0))
+      eslint-module-utils: 2.14.0(@typescript-eslint/parser@8.74.0(eslint@9.39.5(jiti@2.7.0))(typescript@5.9.3))(eslint-import-resolver-node@0.3.10)(eslint-import-resolver-typescript@3.10.1(eslint-plugin-import@2.32.0(@typescript-eslint/parser@8.74.0(eslint@9.39.5(jiti@2.7.0))(typescript@5.9.3))(eslint@9.39.5(jiti@2.7.0)))(eslint@9.39.5(jiti@2.7.0)))(eslint@9.39.5(jiti@2.7.0))
       hasown: 2.0.4
       is-core-module: 2.18.0
       is-glob: 4.0.3
@@ -13588,7 +13726,7 @@ snapshots:
       doctrine: 2.1.0
       eslint: 9.39.5(jiti@2.7.0)
       eslint-import-resolver-node: 0.3.10
-      eslint-module-utils: 2.14.0(@typescript-eslint/parser@8.74.0(eslint@9.39.5(jiti@2.7.0))(typescript@5.9.3))(eslint-import-resolver-node@0.3.10)(eslint-import-resolver-typescript@3.10.1)(eslint@9.39.5(jiti@2.7.0))
+      eslint-module-utils: 2.14.0(eslint-import-resolver-node@0.3.10)(eslint-import-resolver-typescript@3.10.1)(eslint@9.39.5(jiti@2.7.0))
       hasown: 2.0.4
       is-core-module: 2.18.0
       is-glob: 4.0.3

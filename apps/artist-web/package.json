@@ -3,8 +3,8 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "dev": "next dev --port 3001",
-    "build": "next build",
+    "dev": "node scripts/copy-toneflix-wams.mjs && next dev --port 3001",
+    "build": "node scripts/copy-toneflix-wams.mjs && next build",
     "start": "next start --port 3001",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit"
@@ -14,7 +14,9 @@
     "next": "^16.0.0",
     "react": "^19.2.0",
     "react-dom": "^19.2.0",
-    "tailwindcss": "^4.1.17"
+    "tailwindcss": "^4.1.17",
+    "@toneflix/studio": "0.8.1",
+    "@toneflix/studio-wams": "0.8.1"
   },
   "devDependencies": {
     "@types/node": "^22.19.0",

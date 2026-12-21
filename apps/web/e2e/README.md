@@ -4,11 +4,12 @@
 
 ## Purpose
 
-Playwright end-to-end tests for authentication, rooms, accessibility, and realtime recovery.
+Playwright end-to-end tests for authentication, rooms, accessibility, realtime recovery, and the separately deployed Artist Portal.
 
 ## Files
 
 - `accessibility.spec.ts` — axe WCAG gates and keyboard smoke.
+- `artist-studio.spec.ts` — Artist Portal sign-in, applicant/operator routing and backend-denied artist access.
 - `auth.spec.ts` — Authentication workflows and duplicate-submit guard.
 - `helpers.ts` — Console/pageerror production gates.
 - `marketing.spec.ts` — Marketing routes.
@@ -21,6 +22,8 @@ Configured in `playwright.config.ts`:
 
 - `chromium` — Desktop Chrome
 - `mobile-chrome` — Pixel 7
+
+The configuration starts the API, listener web app and Artist Portal. Artist Portal tests target port 3001 and mock only the authentication/authorization responses needed to exercise the browser access boundary.
 
 Manual accessibility checklist: `docs/operations/frontend-quality.md`.
 

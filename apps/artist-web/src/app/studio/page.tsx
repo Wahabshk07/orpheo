@@ -69,7 +69,7 @@ export default function StudioPage() {
           <nav className="artist-nav" style={{ marginTop: 12 }}>
             <a className="active" href="/studio">Overview</a>
             <Link href="/studio/profile">Artist profile</Link>
-            <a href="#music">Music manager</a>
+            <Link href="/studio/music">Music studio</Link>
             <a href="#analytics">Analytics</a>
             <a href="#opportunities">Opportunities</a>
           </nav>
@@ -94,8 +94,8 @@ export default function StudioPage() {
                   <div>
                     <div className="eyebrow">ARTIST PROFILE</div>
                     <h2 style={{ fontSize: 20, margin: "10px 0 5px" }}>{profile?.stageName ?? "Complete your artist profile"}</h2>
-                    <Link href="/studio/profile" className="secondary" style={{ display: "inline-flex", alignItems: "center", marginTop: 12 }}>Edit profile</Link>
                     <p className="muted" style={{ fontSize: 13, margin: 0 }}>{profile?.city ?? "Add your artist details to get started."}</p>
+                    <Link href="/studio/profile" className="secondary" style={{ display: "inline-flex", alignItems: "center", marginTop: 12 }}>Edit profile</Link>
                   </div>
                   <span className="muted" style={{ fontSize: 11 }}>Profile saved</span>
                 </div>
@@ -115,14 +115,14 @@ export default function StudioPage() {
                 <div className="eyebrow">NEXT IN YOUR STUDIO</div>
                 <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(210px,1fr))", gap: 12, marginTop: 14 }}>
                   {([
-                    ["Music manager", "Upload and manage releases", "Coming next"],
+                    ["Music studio", "Record, arrange and export music", "Experimental preview"],
                     ["Listening analytics", "Understand your real audience", "Not available yet"],
                     ["Artist opportunities", "Apply for Orpheo projects", "Programme setup"],
                   ] as const).map(([title, description, status]) => (
-                    <article className="panel" id={title === "Music manager" ? "music" : title === "Listening analytics" ? "analytics" : "opportunities"} key={title}>
+                    <article className="panel" id={title === "Music studio" ? "music" : title === "Listening analytics" ? "analytics" : "opportunities"} key={title}>
                       <h3 style={{ fontSize: 15, margin: "0 0 8px" }}>{title}</h3>
                       <p className="muted" style={{ fontSize: 12, lineHeight: 1.6, minHeight: 38 }}>{description}</p>
-                      <span className="muted" style={{ fontSize: 11 }}>{status}</span>
+                      {title === "Music studio" ? <Link href="/studio/music" style={{ color: "var(--accent)", fontSize: 12 }}>Open music studio →</Link> : <span className="muted" style={{ fontSize: 11 }}>{status}</span>}
                     </article>
                   ))}
                 </div>
