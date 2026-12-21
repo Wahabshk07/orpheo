@@ -1,0 +1,112 @@
+# Artist Studio audio engine evaluation
+
+**Status:** Evaluation in progress  
+**Owner:** Artist Studio  
+**Tracking:** [#84](https://github.com/Wahabshk07/orpheo/issues/84), [#85](https://github.com/Wahabshk07/orpheo/issues/85), [#86](https://github.com/Wahabshk07/orpheo/issues/86)
+
+## Product direction
+
+Orpheo Artist Studio is intended to provide a browser-based music creation workspace, not just a file uploader. The target workflow is:
+
+1. Create a private project and record vocals or instruments.
+2. Arrange multiple takes and imported audio on a timeline.
+3. Edit clips non-destructively and mix tracks.
+4. Apply effects and vocal tuning, audition changes, and revert them.
+5. Export a mix or stems, then submit a release to the Orpheo music catalogue.
+
+The DAW engine must run in the artist's browser and its assets must be served by Orpheo. No artist audio should be sent to a third-party hosted editor or AI service by default.
+
+## Current repository constraints
+
+- The portal is a Next.js 16 / React 19 app at `apps/artist-web`.
+- The monorepo uses pnpm 10.24.0 and a pnpm v9 lockfile.
+- The API is NestJS with Prisma/PostgreSQL. Existing `MusicTrack` storage metadata is for catalogue/room playback; it is not a DAW project model.
+- Artist authorization already exists at the API boundary. New project, media and render endpoints must enforce artist access and resource ownership on every request.
+- The current Artist Studio overview still labels music management and analytics as future work.
+- The root build has a separate artist-web build target; dependencies must be compatible with the existing workspace and CI.
+
+## Engine candidates
+
+| Candidate | License / evidence | Fit | Risks / decision |
+|---|---|---|---|
+| [Toneflix Studio](https://github.com/toneflix/studio) | MIT. Modular packages for timeline, waveform cache, audio engine, recorder, controls, plugin rack and project exchange. README documents recording, mixer, automation, MIDI and WAV mixdown. | Best feature coverage and a plain-data engine that can be embedded in a custom portal UI. | Very young/small upstream project (1 GitHub star at review), so upstream maintenance and API stability are risks. Upstream currently asks for Node >=22.18 and pnpm 12.16.1; Orpheo currently uses pnpm 10.24.0. Must run a compatibility spike, pin versions and verify browser support before adoption. |
+| [Waveform Playlist](https://github.com/naomiaro/waveform-playlist) | MIT. Established project with multitrack waveforms, recording, clip editing, effects and WAV export. | Strong fallback with a React 19 integration path and broader project history. | More UI/component-oriented; confirm exact editing, persistence, project interchange and extension points against Orpheo's requirements. Its current README distinguishes stable and prerelease lines; do not accidentally mix package tags. |
+| [SoundCraft](https://github.com/soundcraft-desktop/soundcraft) | Public open-source DAW with a browser build; license and embedding surface must be checked at the exact revision selected. | Potential longer-term option for a fuller workstation. | Treat as a separate product/runtime until its browser embed API, deployment size, sandboxing and license are verified. Not the first integration target. |
+
+### Provisional direction
+
+Run a thin integration spike with Toneflix Studio first because its documented API is designed to embed a framework-independent editor and it covers recording, multitrack editing, mixer, plugins and mixdown. Do not merge it as a production dependency until all of the following pass:
+
+- Install and build inside this exact pnpm workspace without upgrading the monorepo package manager or destabilizing the lockfile.
+- Render in the Artist Portal under Next.js client-only boundaries (no server-side access to `window`, audio devices or AudioContext).
+- Record, import, edit, save, reload and export a short test session in Chromium and Firefox.
+- Confirm browser permission-denied, device-disconnect, tab-suspend and memory-pressure behavior.
+- Audit the package tarball, transitive dependencies, licenses, security advisories and self-hosted assets.
+- Confirm project state is serializable and stable enough for versioned persistence.
+
+If it fails any hard gate, evaluate Waveform Playlist's stable package line as the fallback. Do not fork or copy an entire DAW before a package-level spike proves necessary.
+
+## Vocal tuning and effects
+
+Pitch correction is a separate DSP capability; a VST3, CLAP or Audio Unit plugin is not directly loadable by a browser DAW.
+
+- [pitchpin](https://github.com/isndotbiz/pitchpin) is MIT-licensed and documents offline, monophonic vocal correction. It is a candidate for an isolated asynchronous render worker, not a real-time browser autotune promise. Its very small upstream footprint means quality and security tests are mandatory.
+- [Open Auto Pitch](https://github.com/hamelot/auto-pitch) is GPL-3.0-or-later and distributes native VST3/CLAP/AU plugins. This is not a browser integration by itself. Any WASM port, derivative work or server-side deployment needs a deliberate license review.
+- AGPL/GPL native plugin projects may be useful references, but must not be pulled into the Orpheo web/API binaries without a reviewed compatibility and distribution decision.
+
+Initial browser effects should use a reviewed Web Audio / Web Audio Module plugin set. Keep original takes immutable; every render must create a new version with parameters, source hash, engine version and timestamps.
+
+## Target architecture
+
+```text
+Artist browser
+  └─ Artist Studio DAW (client-only)
+       ├─ Timeline / clips / undo-redo
+       ├─ Recorder / device selection / metronome
+       ├─ Mixer / effects / vocal processing
+       └─ Local autosave + recovery snapshot
+              │
+              ├─ Artist BFF (same-origin session boundary)
+              │     └─ NestJS Artists API (artist guard + ownership checks)
+              │            ├─ Project / track / take / render metadata (PostgreSQL)
+              │            ├─ Private media object storage (S3-compatible adapter)
+              │            └─ Render job queue (only for offline DSP)
+              │
+              └─ Direct, short-lived signed upload/download to private object storage
+```
+
+The API stores metadata and authorization; it should not proxy large audio streams. Uploads use short-lived signed URLs, checksums, size/type/duration validation, quotas and private-by-default object keys. Never trust a client-supplied storage key or project ID without checking ownership.
+
+## Data model to design before migrations
+
+- `ArtistProject`: artist owner, title, tempo, meter, sample rate, status, timestamps and optimistic version.
+- `ArtistProjectTrack`: project, stable order, type, name, gain/pan/mute/solo and track settings.
+- `ArtistAudioAsset`: owner, project, private storage key, MIME/codec, duration, channels, sample rate, byte size, checksum and lifecycle state.
+- `ArtistClip`: track, asset, start/offset/duration, fades, gain and edit metadata.
+- `ArtistRenderJob`: source project version, processing engine/version, validated parameters, status, progress and safe error code.
+- `ArtistProjectRevision`: immutable serialized edit snapshot and revision number.
+
+Do not add these models until the engine spike establishes the project-state format. Use explicit ownership constraints, bounded JSON validation and concurrency-safe revisions.
+
+## Delivery sequence
+
+1. **#84 Engine spike:** compatibility, browser tests, license/SBOM and architecture decision.
+2. **#85 Recording/editor MVP:** project persistence, device selection, multitrack recording, timeline edits, mixer and WAV export.
+3. **#86 Vocal processing:** non-destructive effects and pitch correction; offline jobs first if live processing is not reliable.
+4. Catalogue integration: artists explicitly choose a final master, confirm rights/metadata and submit a release. Keep DAW drafts private.
+5. Hardening: quotas, retention/deletion, audit logs, malware/content scanning where appropriate, backups, observability, accessibility and load tests.
+
+## Non-goals for the first release
+
+- Claiming parity with Pro Tools, Logic or FL Studio.
+- Real-time server-side audio relay or streaming copyrighted audio through the API.
+- Uploading artist recordings to external AI services without explicit consent.
+- Automatic publishing of a draft or processed take.
+- Payouts or royalty calculations before the business/legal model is approved.
+
+## Source references reviewed
+
+- Toneflix Studio repository and MIT license: https://github.com/toneflix/studio
+- Waveform Playlist repository and MIT license: https://github.com/naomiaro/waveform-playlist
+- pitchpin repository and MIT license: https://github.com/isndotbiz/pitchpin
+- Open Auto Pitch project and GPL-3.0-or-later license: https://hamelatoire-plugins.github.io/open-auto-pitch/
