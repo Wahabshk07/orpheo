@@ -75,8 +75,8 @@ export default function MusicStudioPage() {
         renderHeader: studio.trackStrip(engine, { recorder }),
         importAudio: async (files) => {
           setError("");
-          const accepted = files.filter((file) => file.size <= 100 * 1024 * 1024);
-          if (accepted.length !== files.length) setError("Each audio file must be smaller than 100 MB.");
+          const accepted = files.filter((file) => file.size <= 50 * 1024 * 1024);
+          if (accepted.length !== files.length) setError("Each audio file must be smaller than 50 MB.");
           const result = await studio.importAudioFiles(timeline, engine, accepted, {
             onSource: (id, buffer) => void waveforms.get(`library:${id}`, () => buffer).then((peaks) => timeline.setSource({ id }, peaks)),
           });
@@ -100,11 +100,19 @@ export default function MusicStudioPage() {
       const offError = recorder.on("error", ({ error: cause }) => setError(cause instanceof Error && cause.name === "NotAllowedError" ? "Microphone access was blocked. Allow microphone access in your browser settings and try again." : "The microphone could not be opened. Check your input device and try again."));
       const offStart = recorder.on("start", () => { setRecording(true); setError(""); });
       const offStop = recorder.on("stop", () => setRecording(false));
+      let durationLimitReached = false;
+      const offDurationLimit = recorder.on("data", ({ duration }) => {
+        if (!durationLimitReached && duration >= 5 * 60) {
+          durationLimitReached = true;
+          setNotice("This preview limits a single recording to five minutes to protect browser memory. Export the take, then start another.");
+          void recorder.stop().finally(() => { durationLimitReached = false; });
+        }
+      });
       recorderRef.current = recorder;
       cleanup = () => {
         unlinkPlayback();
         unlinkRecorder();
-        offError(); offStart(); offStop();
+        offError(); offStart(); offStop(); offDurationLimit();
         toolbar.destroy();
         browser.destroy();
         mixer.destroy();
