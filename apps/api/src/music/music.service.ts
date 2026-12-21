@@ -1,9 +1,9 @@
 import {
-  BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException, Optional,
+  BadRequestException, ConflictException, ForbiddenException, Inject, Injectable, NotFoundException, Optional,
 } from '@nestjs/common';
 import { MusicProvider, Prisma, RoomMemberRole, PlaybackStatus, UserStatus } from '@prisma/client';
 import { PrismaService } from '../database/prisma.service';
-import { MusicStorageService } from './music-storage.service';
+import { MUSIC_STORAGE, MusicStoragePort } from './music-storage.port';
 import { MusicProviderRegistry } from './music-provider.registry';
 import { MusicSearchDto } from './dto/music-search.dto';
 import { PlaybackCommandDto } from './dto/playback-command.dto';
@@ -26,7 +26,7 @@ export class MusicService {
   private static readonly CATALOG_SEED_COOLDOWN_MS = 6 * 60 * 60_000;
   constructor(
     private readonly prisma: PrismaService,
-    private readonly storage: MusicStorageService,
+    @Inject(MUSIC_STORAGE) private readonly storage: MusicStoragePort,
     private readonly providers: MusicProviderRegistry,
     private readonly social: SocialService,
     @Optional() private readonly catalogCache?: MusicCatalogCacheService,
