@@ -102,7 +102,7 @@ export default function RoomMusicPage() {
             />
           )}
 
-        <div className="mt-8 grid gap-6 lg:grid-cols-[1.1fr_.9fr]">
+        <div className="mt-8 grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,.9fr)]">
           <MusicLibraryPanel
             tracks={tracks}
             query={query}

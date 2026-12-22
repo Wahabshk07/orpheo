@@ -47,7 +47,7 @@ export function MusicLibraryPanel({
               <Music2 size={17} />
             </div>
             <div className="min-w-0 flex-1">
-              <p className="truncate text-sm font-medium">{track.title}</p>
+              <p className="truncate text-sm font-medium" title={track.title}>{track.title}</p>
               <p className="mt-1 truncate text-xs text-muted-foreground">
                 {track.artist || (track.provider === "UPLOAD" ? "Your upload" : "Royalty-free catalog")}
                 {" · "}

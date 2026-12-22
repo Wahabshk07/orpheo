@@ -40,7 +40,7 @@ export function SharedQueuePanel({
             <div key={item.id} className="flex items-center gap-3 py-3">
               <span className="w-5 text-xs text-muted-foreground">{index + 1}</span>
               <div className="min-w-0 flex-1">
-                <p className="truncate text-sm">{item.track.title}</p>
+                <p className="truncate text-sm" title={item.track.title}>{item.track.title}</p>
                 <p className="mt-1 truncate text-xs text-muted-foreground">
                   {item.track.artist ?? item.track.provider}
                 </p>
