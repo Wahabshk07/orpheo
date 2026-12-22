@@ -378,3 +378,18 @@ describe('MusicService uploaded audio access control', () => {
     expect(storage.open).not.toHaveBeenCalled();
   });
 });
+
+
+describe('MusicService artist catalogue', () => {
+  it('lists only available uploads owned by the authenticated artist', async () => {
+    const tracks = [{ id: 'track-1', title: 'First release' }];
+    const prisma = { musicTrack: { findMany: jest.fn().mockResolvedValue(tracks) } };
+    const service = new MusicService(prisma as never, {} as never, {} as never, {} as never);
+
+    await expect(service.listArtistUploads('artist-user-id')).resolves.toEqual(tracks);
+    expect(prisma.musicTrack.findMany).toHaveBeenCalledWith(expect.objectContaining({
+      where: { provider: 'UPLOAD', uploadedById: 'artist-user-id', isAvailable: true },
+      take: 100,
+    }));
+  });
+});
