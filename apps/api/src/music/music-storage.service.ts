@@ -6,6 +6,10 @@ import { randomUUID } from 'node:crypto';
 import type { ReadStream } from 'node:fs';
 import type { MusicStoragePort } from './music-storage.port';
 
+export function isSafeStorageKey(key: string): boolean {
+  return key === key.split(/[\\/]/).pop() && !key.includes('..');
+}
+
 @Injectable()
 export class MusicStorageService implements OnModuleInit, MusicStoragePort {
   private root = '';
@@ -24,12 +28,17 @@ export class MusicStorageService implements OnModuleInit, MusicStoragePort {
   }
 
   open(key: string): ReadStream {
-    if (key !== key.split(/[\\/]/).pop() || key.includes('..')) throw new Error('Invalid storage key');
+    if (!isSafeStorageKey(key)) throw new Error('Invalid storage key');
     return createReadStream(join(this.root, key));
   }
 
+  async exists(key: string): Promise<boolean> {
+    if (!isSafeStorageKey(key)) return false;
+    return fs.access(join(this.root, key)).then(() => true, () => false);
+  }
+
   async remove(key: string): Promise<void> {
-    if (key !== key.split(/[\\/]/).pop() || key.includes('..')) return;
+    if (!isSafeStorageKey(key)) return;
     await fs.rm(join(this.root, key), { force: true });
   }
 }

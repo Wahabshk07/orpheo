@@ -10,6 +10,7 @@ import { MusicSearchDto } from './dto/music-search.dto';
 import { PlaybackCommandDto } from './dto/playback-command.dto';
 import { SocialService } from '../social/social.service';
 import { MusicCatalogCacheService } from './music-catalog-cache.service';
+import { detectAudio } from './detect-audio';
 
 const trackSelect = {
   id: true, provider: true, providerTrackId: true, title: true, artist: true,
@@ -216,7 +217,7 @@ export class MusicService {
     if (file.buffer.length > 25 * 1024 * 1024) throw new BadRequestException('Audio file exceeds the 25 MB limit');
     if (!metadata.licenseConfirmed) throw new BadRequestException('You must confirm that you have the rights to upload this audio');
     if (!metadata.title?.trim() || metadata.title.trim().length > 200 || (metadata.artist?.length ?? 0) > 200) throw new BadRequestException('Invalid audio title or artist');
-    const detected = this.detectAudio(file.buffer);
+    const detected = detectAudio(file.buffer);
     if (!detected) throw new BadRequestException('Unsupported audio content. Upload MP3, WAV, FLAC or M4A audio.');
     const key = await this.storage.save(file.buffer, detected.extension);
     try {
@@ -235,15 +236,6 @@ export class MusicService {
     }
   }
 
-  private detectAudio(buffer: Buffer): { extension: string; mime: string } | null {
-    if (buffer.length >= 3 && buffer.subarray(0, 3).toString() === 'ID3') return { extension: 'mp3', mime: 'audio/mpeg' };
-    if (buffer.length >= 2 && buffer[0] === 0xff && (buffer[1] & 0xe0) === 0xe0) return { extension: 'mp3', mime: 'audio/mpeg' };
-    if (buffer.length >= 12 && buffer.subarray(0, 4).toString() === 'RIFF' && buffer.subarray(8, 12).toString() === 'WAVE') return { extension: 'wav', mime: 'audio/wav' };
-    if (buffer.length >= 4 && buffer.subarray(0, 4).toString() === 'fLaC') return { extension: 'flac', mime: 'audio/flac' };
-    if (buffer.length >= 12 && buffer.subarray(4, 8).toString() === 'ftyp' && ['M4A ', 'M4B ', 'M4P '].includes(buffer.subarray(8, 12).toString())) return { extension: 'm4a', mime: 'audio/mp4' };
-    return null;
-  }
-
   async streamTrack(trackId: string, userId: string, roomId?: string) {
     const track = await this.prisma.musicTrack.findUnique({ where: { id: trackId } });
     if (!track || !track.isAvailable) throw new NotFoundException('Track not found');
@@ -258,10 +250,10 @@ export class MusicService {
         if (!queued && !current) throw new ForbiddenException('This upload is not shared in this room');
       }
       if (!track.storageKey) throw new NotFoundException('Audio file not found');
-      return { stream: this.storage.open(track.storageKey), mimeType: track.mimeType ?? 'application/octet-stream', size: track.fileSizeBytes ?? undefined };
+      return { stream: await this.storage.open(track.storageKey), mimeType: track.mimeType ?? 'application/octet-stream', size: track.fileSizeBytes ?? undefined };
     }
     if (track.provider === MusicProvider.ROYALTY_FREE && track.storageKey && track.licenseName && track.licenseUrl) {
-      return { stream: this.storage.open(track.storageKey), mimeType: track.mimeType ?? 'application/octet-stream', size: track.fileSizeBytes ?? undefined };
+      return { stream: await this.storage.open(track.storageKey), mimeType: track.mimeType ?? 'application/octet-stream', size: track.fileSizeBytes ?? undefined };
     }
     throw new BadRequestException('This provider uses its own playback mechanism or has no licensed audio asset');
   }

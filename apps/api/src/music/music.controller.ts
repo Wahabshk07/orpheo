@@ -52,6 +52,7 @@ export class MusicController {
     if (audio.size !== undefined) res.setHeader('Content-Length', audio.size);
     res.setHeader('Cache-Control', 'private, no-store');
     audio.stream.on('error', () => { if (!res.headersSent) res.status(404); res.end(); });
+    res.on('close', () => audio.stream.destroy());
     audio.stream.pipe(res);
   }
 
@@ -62,6 +63,7 @@ export class MusicController {
     if (audio.size !== undefined) res.setHeader('Content-Length', audio.size);
     res.setHeader('Cache-Control', 'private, no-store');
     audio.stream.on('error', () => { if (!res.headersSent) res.status(404); res.end(); });
+    res.on('close', () => audio.stream.destroy());
     audio.stream.pipe(res);
   }
 

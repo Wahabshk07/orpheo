@@ -1,9 +1,9 @@
 import { ConflictException, ForbiddenException } from '@nestjs/common';
 import { MusicService } from './music.service';
+import { detectAudio } from './detect-audio';
 
 describe('MusicService audio validation', () => {
-  const service = Object.create(MusicService.prototype) as MusicService;
-  const detect = (buffer: Buffer) => service['detectAudio'](buffer);
+  const detect = detectAudio;
 
   it('accepts MP3 ID3 headers', () => {
     expect(detect(Buffer.from('ID3payload'))).toEqual({ extension: 'mp3', mime: 'audio/mpeg' });

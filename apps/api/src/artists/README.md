@@ -18,6 +18,9 @@
 - Only OPERATOR and ADMIN roles can review applications. Each decision is recorded in `artist_reviews`.
 - Approval atomically sets application status to APPROVED and adds ARTIST role. Rejection or suspension removes ARTIST role. The guard also checks application status on every protected request, so role changes alone cannot bypass suspension.
 
+## Private audio assets
+- `artist-media.controller.ts` and `artist-media.service.ts` serve `/api/v1/artists/me/assets` behind `ArtistAccessGuard`, scoped to the signed-in user. Requires `MUSIC_STORAGE_DRIVER=s3`; see [private audio storage](../../../../docs/private-audio-storage.md).
+
 ## Existing-user backfill and operator bootstrap
 The migration adds a non-null `roles` column with LISTENER as its default. Existing accounts are therefore backfilled as listeners; no account is automatically promoted.
 

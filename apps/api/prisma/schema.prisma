@@ -22,6 +22,12 @@ enum ArtistApplicationStatus {
   SUSPENDED
 }
 
+enum ArtistAssetStatus {
+  PENDING_UPLOAD
+  READY
+  FAILED
+}
+
 enum UserStatus {
   ACTIVE
   DISABLED
@@ -61,6 +67,7 @@ model User {
   emailVerifiedAt DateTime?  @map("email_verified_at") @db.Timestamptz(3)
   profile      UserProfile?
   artistProfile ArtistProfile?
+  artistAssets ArtistAsset[]
   sessions     AuthSession[]
   passwordResetTokens PasswordResetToken[]
   roomsCreated Room[]        @relation("RoomCreator")
@@ -149,6 +156,23 @@ model ArtistReview {
   @@index([applicationId, createdAt(sort: Desc)])
   @@index([reviewerId, createdAt(sort: Desc)])
   @@map("artist_reviews")
+}
+
+model ArtistAsset {
+  id             String            @id @default(uuid()) @db.Uuid
+  ownerUserId    String            @map("owner_user_id") @db.Uuid
+  storageKey     String            @unique @map("storage_key") @db.VarChar(512)
+  originalName   String            @map("original_name") @db.VarChar(255)
+  mimeType       String            @map("mime_type") @db.VarChar(100)
+  sizeBytes      BigInt            @map("size_bytes")
+  checksumSha256 String            @map("checksum_sha256") @db.VarChar(44)
+  status         ArtistAssetStatus @default(PENDING_UPLOAD)
+  owner          User              @relation(fields: [ownerUserId], references: [id], onDelete: Cascade)
+  createdAt      DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime          @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@index([ownerUserId, createdAt(sort: Desc)])
+  @@map("artist_assets")
 }
 
 model Room {
