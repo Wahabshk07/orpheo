@@ -12,8 +12,8 @@ export function RoomCard({ room, busy, onJoin }: Props) {
         </span>
       </div>
       <div className="flex-1 px-1 pt-4">
-        <h2 className="text-[15px] font-semibold tracking-tight">{room.name}</h2>
-        <p className="mt-2 min-h-10 text-[12px] leading-5 text-muted-foreground">{room.description || "A room for good music and good company."}</p>
+        <h2 className="break-words text-[15px] font-semibold tracking-tight">{room.name}</h2>
+        <p className="mt-2 line-clamp-2 min-h-10 break-words text-[12px] leading-5 text-muted-foreground">{room.description || "A room for good music and good company."}</p>
       </div>
       <div className="mt-4 flex items-center justify-between border-t border-border px-1 pt-3 text-[10px] text-muted-foreground">
         <span className="truncate pr-2">Hosted by {room.host.displayName || "Orpheo member"}</span>
