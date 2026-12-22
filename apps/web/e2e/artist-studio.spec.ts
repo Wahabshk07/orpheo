@@ -121,7 +121,7 @@ test.describe("Artist Portal onboarding and applicant workflow", () => {
     await page.getByRole("button", { name: "Pop" }).click();
     await page.getByRole("button", { name: "Submit application" }).click();
 
-    await expect(page.getByRole("alert")).toContainText("An account with this email already exists");
+    await expect(page.locator('p[role="alert"]')).toContainText("An account with this email already exists");
   });
 
   test("lets an applicant respond to an operator information request", async ({ page }) => {
