@@ -37,7 +37,7 @@ export function YouTubeRoomPlayer({ videoId, status, positionMs, anchorAt, versi
   const createPlayer = useCallback(() => {
     if (!isYouTubeApiReady() || !container.current || player.current) return;
     player.current = new window.YT!.Player(container.current, {
-      width: "100%", height: "270", videoId,
+      width: "100%", height: "100%", videoId,
       playerVars: { controls: 0, playsinline: 1, origin: window.location.origin },
       events: { onReady: () => setReady(true), onStateChange: (event: PlayerStateEvent) => { if (event.data === 0) onEnded(); } },
     });
@@ -103,9 +103,9 @@ export function YouTubeRoomPlayer({ videoId, status, positionMs, anchorAt, versi
 
   useEffect(() => () => { player.current?.destroy(); player.current = null; }, []);
 
-  return <section className="mt-6 rounded-2xl border border-border bg-muted p-4">
-    <p className="mb-3 text-xs font-semibold tracking-widest text-muted-foreground">YOUTUBE · OFFICIAL PLAYER</p>
-    <div className="aspect-video min-h-[270px] w-full overflow-hidden rounded-xl bg-black" ref={container} />
+  return <section className="mt-6 min-w-0 overflow-hidden rounded-2xl border border-border bg-muted p-3 sm:p-4">
+    <p className="mb-3 truncate text-xs font-semibold tracking-widest text-muted-foreground">YOUTUBE · OFFICIAL PLAYER</p>
+    <div className="relative aspect-video w-full overflow-hidden rounded-xl bg-black [&>iframe]:!absolute [&>iframe]:!inset-0 [&>iframe]:!h-full [&>iframe]:!w-full" ref={container} />
     <Script src="https://www.youtube.com/iframe_api" strategy="afterInteractive" onReady={createPlayer} />
   </section>;
 }
