@@ -36,7 +36,7 @@ export class ArtistsService {
       where: status ? { status: status as ArtistApplicationStatus } : { status: { in: ['PENDING_REVIEW', 'INFORMATION_REQUESTED'] } },
       orderBy: { submittedAt: 'asc' },
       select: { id: true, status: true, submittedAt: true, reviewedAt: true, operatorNote: true,
-        reviews: { orderBy: { createdAt: 'desc' }, take: 5, select: { action: true, note: true, createdAt: true } },
+        reviews: { orderBy: { createdAt: 'desc' }, select: { action: true, note: true, createdAt: true, reviewerId: true } },
         user: { select: { id: true, email: true, profile: { select: { displayName: true } }, artistProfile: true } } },
     });
   }
