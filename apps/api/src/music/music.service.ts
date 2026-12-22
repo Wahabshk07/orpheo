@@ -236,6 +236,24 @@ export class MusicService {
     }
   }
 
+  private detectAudio(buffer: Buffer): { extension: string; mime: string } | null {
+    if (buffer.length >= 3 && buffer.subarray(0, 3).toString() === 'ID3') return { extension: 'mp3', mime: 'audio/mpeg' };
+    if (buffer.length >= 2 && buffer[0] === 0xff && (buffer[1] & 0xe0) === 0xe0) return { extension: 'mp3', mime: 'audio/mpeg' };
+    if (buffer.length >= 12 && buffer.subarray(0, 4).toString() === 'RIFF' && buffer.subarray(8, 12).toString() === 'WAVE') return { extension: 'wav', mime: 'audio/wav' };
+    if (buffer.length >= 4 && buffer.subarray(0, 4).toString() === 'fLaC') return { extension: 'flac', mime: 'audio/flac' };
+    if (buffer.length >= 12 && buffer.subarray(4, 8).toString() === 'ftyp' && ['M4A ', 'M4B ', 'M4P '].includes(buffer.subarray(8, 12).toString())) return { extension: 'm4a', mime: 'audio/mp4' };
+    return null;
+  }
+
+  listArtistUploads(userId: string) {
+    return this.prisma.musicTrack.findMany({
+      where: { provider: MusicProvider.UPLOAD, uploadedById: userId, isAvailable: true },
+      select: trackSelect,
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+      take: 100,
+    });
+  }
+
   async streamTrack(trackId: string, userId: string, roomId?: string) {
     const track = await this.prisma.musicTrack.findUnique({ where: { id: trackId } });
     if (!track || !track.isAvailable) throw new NotFoundException('Track not found');

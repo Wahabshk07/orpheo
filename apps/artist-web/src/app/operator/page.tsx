@@ -128,6 +128,20 @@ export default function OperatorPage() {
                   </div>
                   <p style={{ fontSize: 13, lineHeight: 1.6 }}>{application.user.artistProfile?.bio || "No biography provided."}</p>
                   {application.operatorNote && <p className="muted" style={{ fontSize: 12, lineHeight: 1.6 }}>Latest operator note: {application.operatorNote}</p>}
+                  {application.reviews.length > 0 && (
+                    <section aria-label="Application review history" style={{ marginTop: 16 }}>
+                      <div className="eyebrow">REVIEW HISTORY</div>
+                      <ol style={{ display: "grid", gap: 10, margin: "10px 0 0", paddingLeft: 18 }}>
+                        {application.reviews.map((review, index) => (
+                          <li key={review.createdAt + review.action + index} style={{ paddingLeft: 4 }}>
+                            <div style={{ fontSize: 12, fontWeight: 700 }}>{review.action.replaceAll("_", " ")}</div>
+                            {review.note && <p className="muted" style={{ fontSize: 12, lineHeight: 1.6, margin: "4px 0" }}>{review.note}</p>}
+                            <time className="muted" dateTime={review.createdAt} style={{ fontSize: 11 }}>{new Date(review.createdAt).toLocaleString()}</time>
+                          </li>
+                        ))}
+                      </ol>
+                    </section>
+                  )}
                   {application.reviews.filter((review) => review.action === "ARTIST_RESPONSE").map((review) => (
                     <p key={review.createdAt} className="muted" style={{ fontSize: 12, lineHeight: 1.6 }}>Artist response: {review.note}</p>
                   ))}

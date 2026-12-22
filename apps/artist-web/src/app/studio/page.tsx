@@ -69,6 +69,7 @@ export default function StudioPage() {
           <nav className="artist-nav" style={{ marginTop: 12 }}>
             <a className="active" href="/studio">Overview</a>
             <Link href="/studio/profile">Artist profile</Link>
+            <Link href="/studio/catalog">My music</Link>
             <Link href="/studio/music">Music studio</Link>
             <a href="#analytics">Analytics</a>
             <a href="#opportunities">Opportunities</a>
