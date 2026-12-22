@@ -19,12 +19,12 @@ export function MusicLibraryPanel({
   onAdd,
 }: MusicLibraryPanelProps) {
   return (
-    <section className="rounded-2xl border border-border bg-muted p-5">
-      <div className="flex items-center justify-between">
+    <section className="min-w-0 overflow-hidden rounded-2xl border border-border bg-muted p-4 sm:p-5">
+      <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
         <h2 className="flex items-center gap-2 font-semibold">
           <Search size={16} className="text-orange-300" /> Music library
         </h2>
-        <span className="text-[10px] tracking-widest text-muted-foreground">
+        <span className="max-w-full truncate text-[10px] tracking-widest text-muted-foreground">
           AUDIUS · YOUTUBE · UPLOADS
         </span>
       </div>
@@ -42,11 +42,11 @@ export function MusicLibraryPanel({
 
       <div className="mt-4 divide-y divide-white/[.07]">
         {tracks.map((track) => (
-          <div key={track.id} className="flex items-center gap-3 py-3">
+          <div key={track.id} className="flex min-w-0 flex-wrap items-center gap-3 py-3 sm:flex-nowrap">
             <div className="grid h-10 w-10 shrink-0 place-items-center rounded-lg bg-gradient-to-br from-orange-400/30 to-rose-950/70">
               <Music2 size={17} />
             </div>
-            <div className="min-w-0 flex-1">
+            <div className="min-w-0 flex-1 basis-[calc(100%-3.25rem)] sm:basis-auto">
               <p className="truncate text-sm font-medium">{track.title}</p>
               <p className="mt-1 truncate text-xs text-muted-foreground">
                 {track.artist || (track.provider === "UPLOAD" ? "Your upload" : "Royalty-free catalog")}
