@@ -9,12 +9,13 @@ Separately deployable Next.js frontend on port 3001. Talks to the Nest API throu
 
 ## Access workflow
 1. An artist applies with account + profile details via `/register` → `POST /api/v1/artists/portal/register`.
-2. Backend creates a `PENDING_REVIEW` application; registration does not issue a session or assign `ARTIST`.
-3. Applicant lands on `/application-pending`. Pending login redirects there as well.
-4. An operator/admin signs in and reviews applications at `/operator`.
-5. Approval grants `ARTIST` and unlocks Artist Studio (`/studio`).
+2. Unverified accounts must follow the single-use 24-hour link at `/verify-email`; the BFF submits it to `POST /api/v1/artists/portal/verify-email`. Existing verified listeners can apply with their account password.
+3. Verified applicants can sign in to `/application-pending`; they remain blocked from `/studio` until approval.
+4. An operator/admin signs in and reviews only verified applications at `/operator`.
+5. Approval grants `ARTIST`, revokes prior sessions and unlocks Artist Studio after the artist signs in again.
 
 Refresh cookie: `orpheo_artist_refresh` (HttpOnly). Origin is a CSRF signal only; backend roles are authoritative.
+If verification email delivery fails, the registration screen can resend it after confirming the account password.
 
 ## Roles
 - LISTENER: Orpheo account without Artist Studio access.

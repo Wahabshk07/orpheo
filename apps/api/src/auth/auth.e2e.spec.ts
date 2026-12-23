@@ -8,6 +8,7 @@ import type { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import { AppModule } from '../app.module';
 import { PrismaService } from '../database/prisma.service';
+import { EmailService } from './email.service';
 
 function firstSetCookie(raw: string | string[] | undefined) {
   const header = Array.isArray(raw) ? raw[0] : raw;
@@ -20,6 +21,7 @@ describe('Authentication HTTP flow (integration)', () => {
   let server: ReturnType<INestApplication['getHttpServer']> | undefined;
   let prisma: PrismaService | undefined;
   const cleanupEmails: string[] = [];
+  const verificationLinks = new Map<string, string>();
   const origin = process.env.WEB_URL ?? 'http://localhost:3000';
 
   beforeAll(async () => {
@@ -38,6 +40,9 @@ describe('Authentication HTTP flow (integration)', () => {
     await app.init();
     server = app.getHttpServer();
     prisma = app.get(PrismaService);
+    jest.spyOn(app.get(EmailService), 'sendEmailVerification').mockImplementation(async (email, url) => {
+      verificationLinks.set(email, url);
+    });
   });
 
   afterAll(async () => {
@@ -154,22 +159,16 @@ describe('Authentication HTTP flow (integration)', () => {
       })
       .expect(201);
     expect(registration.body.status).toBe('PENDING_REVIEW');
+    expect(registration.body.emailVerificationRequired).toBe(true);
     const applicationId = registration.body.applicationId as string;
+    const verificationToken = new URL(verificationLinks.get(artistEmail)!).searchParams.get('token')!;
 
-    const applicantLogin = await request(server!)
+    await request(server!)
       .post('/api/v1/artists/portal/login')
       .set('Origin', origin)
       .send({ email: artistEmail, password })
-      .expect(201);
-    expect(applicantLogin.body.portalRole).toBe('APPLICANT');
-    const applicantCookie = firstSetCookie(applicantLogin.headers['set-cookie']).split(';')[0];
-    const applicantRefresh = await request(server!)
-      .post('/api/v1/artists/portal/refresh')
-      .set('Origin', origin)
-      .set('Cookie', applicantCookie)
-      .expect(201);
-    expect(applicantRefresh.body.portalRole).toBe('APPLICANT');
-    const applicantToken = applicantRefresh.body.accessToken as string;
+      .expect(403)
+      .expect(({ body }) => expect(body.code).toBe('EMAIL_NOT_VERIFIED'));
 
     await prisma!.user.create({
       data: {
@@ -186,6 +185,66 @@ describe('Authentication HTTP flow (integration)', () => {
       .expect(201);
     expect(operatorLogin.body.portalRole).toBe('OPERATOR');
     const operatorToken = operatorLogin.body.accessToken as string;
+
+    await request(server!)
+      .get('/api/v1/artists/operator/applications')
+      .set('Authorization', `Bearer ${operatorToken}`)
+      .expect(200)
+      .expect(({ body }) => expect(body.some((application: { id: string }) => application.id === applicationId)).toBe(false));
+
+    await request(server!)
+      .post('/api/v1/artists/portal/verify-email')
+      .set('Origin', origin)
+      .send({ token: verificationToken })
+      .expect(201)
+      .expect(({ body }) => expect(body.verified).toBe(true));
+    await request(server!)
+      .post('/api/v1/artists/portal/verify-email')
+      .set('Origin', origin)
+      .send({ token: verificationToken })
+      .expect(401);
+
+    const applicantLogin = await request(server!)
+      .post('/api/v1/artists/portal/login')
+      .set('Origin', origin)
+      .send({ email: artistEmail, password })
+      .expect(201);
+    expect(applicantLogin.body.portalRole).toBe('APPLICANT');
+    const applicantCookie = firstSetCookie(applicantLogin.headers['set-cookie']).split(';')[0];
+    const applicantRefresh = await request(server!)
+      .post('/api/v1/artists/portal/refresh')
+      .set('Origin', origin)
+      .set('Cookie', applicantCookie)
+      .expect(201);
+    expect(applicantRefresh.body.portalRole).toBe('APPLICANT');
+    const applicantToken = applicantRefresh.body.accessToken as string;
+
+    const listenerEmail = `listener-${randomUUID()}@example.com`;
+    cleanupEmails.push(listenerEmail);
+    await prisma!.user.create({
+      data: {
+        email: listenerEmail, passwordHash: await argon2.hash(password, { type: argon2.argon2id }),
+        roles: ['LISTENER'], profile: { create: { displayName: 'CI Listener' } },
+      },
+    });
+    const listenerLogin = await request(server!)
+      .post('/api/v1/auth/login')
+      .send({ email: listenerEmail, password })
+      .expect(201);
+    await request(server!)
+      .get('/api/v1/artists/me')
+      .set('Authorization', `Bearer ${listenerLogin.body.accessToken}`)
+      .expect(403)
+      .expect(({ body }) => expect(body.code).toBe('NOT_AN_ARTIST_YET'));
+    await request(server!)
+      .get('/api/v1/artists/operator/applications')
+      .set('Authorization', `Bearer ${listenerLogin.body.accessToken}`)
+      .expect(403);
+    await request(server!)
+      .get('/api/v1/artists/me')
+      .set('Authorization', `Bearer ${operatorToken}`)
+      .expect(403)
+      .expect(({ body }) => expect(body.code).toBe('NOT_AN_ARTIST_YET'));
 
     await request(server!)
       .patch(`/api/v1/artists/operator/applications/${applicationId}/review`)
@@ -233,6 +292,38 @@ describe('Authentication HTTP flow (integration)', () => {
         expect(body.some((application: { id: string; status: string }) => application.id === applicationId && application.status === 'PENDING_REVIEW')).toBe(true);
       });
 
+    const existingListenerEmail = `existing-listener-${randomUUID()}@example.com`;
+    cleanupEmails.push(existingListenerEmail);
+    await prisma!.user.create({
+      data: {
+        email: existingListenerEmail, passwordHash: await argon2.hash(password, { type: argon2.argon2id }),
+        emailVerifiedAt: new Date(), roles: ['LISTENER'],
+        profile: { create: { displayName: 'Existing Listener' } },
+      },
+    });
+    const existingApplication = await request(server!)
+      .post('/api/v1/artists/portal/register')
+      .set('Origin', origin)
+      .send({
+        email: existingListenerEmail, password, displayName: 'Existing Listener',
+        stageName: 'Existing Listener Artist', city: 'Lahore', genres: ['Pop'],
+      })
+      .expect(201);
+    expect(existingApplication.body).toMatchObject({ existingAccount: true, emailVerificationRequired: false });
+    expect((await prisma!.user.findUnique({ where: { email: existingListenerEmail } }))?.roles).toEqual(['LISTENER']);
+    expect(verificationLinks.has(existingListenerEmail)).toBe(false);
+    const existingApplicantLogin = await request(server!)
+      .post('/api/v1/artists/portal/login')
+      .set('Origin', origin)
+      .send({ email: existingListenerEmail, password })
+      .expect(201);
+    expect(existingApplicantLogin.body.portalRole).toBe('APPLICANT');
+    await request(server!)
+      .get('/api/v1/artists/me')
+      .set('Authorization', `Bearer ${existingApplicantLogin.body.accessToken}`)
+      .expect(403)
+      .expect(({ body }) => expect(body.code).toBe('ARTIST_APPLICATION_PENDING'));
+
     await request(server!)
       .patch(`/api/v1/artists/operator/applications/${applicationId}/review`)
       .set('Authorization', `Bearer ${operatorToken}`)
@@ -243,6 +334,17 @@ describe('Authentication HTTP flow (integration)', () => {
     await request(server!)
       .get('/api/v1/artists/me')
       .set('Authorization', `Bearer ${applicantToken}`)
+      .expect(401);
+    const approvedLogin = await request(server!)
+      .post('/api/v1/artists/portal/login')
+      .set('Origin', origin)
+      .send({ email: artistEmail, password })
+      .expect(201);
+    expect(approvedLogin.body.portalRole).toBe('ARTIST');
+    const approvedToken = approvedLogin.body.accessToken as string;
+    await request(server!)
+      .get('/api/v1/artists/me')
+      .set('Authorization', `Bearer ${approvedToken}`)
       .expect(200);
 
     await request(server!)
@@ -254,7 +356,7 @@ describe('Authentication HTTP flow (integration)', () => {
 
     await request(server!)
       .get('/api/v1/artists/me')
-      .set('Authorization', `Bearer ${applicantToken}`)
+      .set('Authorization', `Bearer ${approvedToken}`)
       .expect(401);
 
     const suspendedLogin = await request(server!)
@@ -269,6 +371,28 @@ describe('Authentication HTTP flow (integration)', () => {
       .set('Authorization', `Bearer ${suspendedLogin.body.accessToken}`)
       .expect(200)
       .expect(({ body }) => expect(body.status).toBe('SUSPENDED'));
+
+    await request(server!)
+      .patch(`/api/v1/artists/operator/applications/${applicationId}/review`)
+      .set('Authorization', `Bearer ${operatorToken}`)
+      .send({ action: 'RESTORE' })
+      .expect(200)
+      .expect(({ body }) => expect(body.status).toBe('APPROVED'));
+
+    await request(server!)
+      .get('/api/v1/artists/me')
+      .set('Authorization', `Bearer ${suspendedLogin.body.accessToken}`)
+      .expect(401);
+    const restoredLogin = await request(server!)
+      .post('/api/v1/artists/portal/login')
+      .set('Origin', origin)
+      .send({ email: artistEmail, password })
+      .expect(201);
+    expect(restoredLogin.body.portalRole).toBe('ARTIST');
+    await request(server!)
+      .get('/api/v1/artists/me')
+      .set('Authorization', `Bearer ${restoredLogin.body.accessToken}`)
+      .expect(200);
   });
 
 });

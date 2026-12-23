@@ -2,9 +2,10 @@
 
 ## Artist application
 - `POST /api/v1/artists/portal/register` creates an Orpheo account or securely links an existing account after verifying its password, then creates a pending artist application.
+- Unverified applicants receive a single-use email link (expires in 24 hours); verification is required before portal login or operator review. `POST /api/v1/artists/portal/verify-email` consumes the link, and `/portal/resend-verification` retries delivery after password verification.
 - Cookie name for portal refresh sessions is `orpheo_artist_refresh` (HttpOnly, path `/api/v1/artists/portal`).
 - Existing listener roles are preserved. Registration never grants the ARTIST role.
-- `POST /api/v1/artists/portal/login` only issues a session to an approved artist, an operator or an admin. Pending, rejected, suspended and ordinary listener accounts are denied.
+- `POST /api/v1/artists/portal/login` issues a session to verified applicants, approved artists, operators or admins. Pending applicants remain restricted to their application; rejected and suspended applicants can sign in to view their status.
 - `POST /api/v1/artists/portal/refresh` rechecks the current database authorization state before rotating a refresh session. Applicants receive a restricted `APPLICANT` portal role so they can check pending, rejected or suspended outcomes and respond to an open information request; they do not receive artist access.
 - `GET /api/v1/artists/me` requires an active session and either an approved artist application plus ARTIST role, or ADMIN role.
 - `PATCH /api/v1/artists/me` uses the same guards and validates/upserts the artist's own profile; the BFF exposes it at `/api/bff/artists/me`. Profile fields are normalized and genres are bounded to 12 unique values.
@@ -16,7 +17,7 @@
 - `GET /api/v1/artists/portal/application` returns only the authenticated applicant's status and review history.
 - `POST /api/v1/artists/portal/application/respond` lets an authenticated applicant answer an open information request. It atomically returns the application to `PENDING_REVIEW` and records an `ARTIST_RESPONSE` history item.
 - Only OPERATOR and ADMIN roles can review applications. Each decision is recorded in `artist_reviews`.
-- Approval atomically sets application status to APPROVED and adds ARTIST role. Rejection or suspension removes ARTIST role. The guard also checks application status on every protected request, so role changes alone cannot bypass suspension.
+- Approval atomically sets application status to APPROVED and adds ARTIST role. Rejection or suspension removes ARTIST role. Approval, rejection, suspension and restoration revoke active sessions so permission changes require fresh authentication. The guard also checks application status and email verification on every protected request.
 
 ## Private audio assets
 - `artist-media.controller.ts` and `artist-media.service.ts` serve `/api/v1/artists/me/assets` behind `ArtistAccessGuard`, scoped to the signed-in user. Requires `MUSIC_STORAGE_DRIVER=s3`; see [private audio storage](../../../../docs/private-audio-storage.md).

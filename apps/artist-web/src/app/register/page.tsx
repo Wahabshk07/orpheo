@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { artistApiJson } from "@/lib/api-client";
+import { ArtistApiError, artistApiJson } from "@/lib/api-client";
 
 const GENRES = ["Pop", "Hip-hop", "R&B", "Rock", "Electronic", "Indie", "Classical", "Folk", "Qawwali", "Other"];
 
@@ -11,6 +11,9 @@ export default function RegisterPage() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [submitted, setSubmitted] = useState(false);
+  const [emailVerificationRequired, setEmailVerificationRequired] = useState(false);
+  const [resending, setResending] = useState(false);
+  const [notice, setNotice] = useState("");
   const [form, setForm] = useState({
     displayName: "", email: "", password: "", stageName: "", city: "Lahore", bio: "",
     instagramUrl: "", spotifyUrl: "", youtubeUrl: "", genres: [] as string[],
@@ -26,7 +29,7 @@ export default function RegisterPage() {
     setBusy(true);
     setError("");
     try {
-      await artistApiJson("/api/bff/auth/register", {
+      const result = await artistApiJson<{ emailVerificationRequired: boolean }>("/api/bff/auth/register", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -42,11 +45,37 @@ export default function RegisterPage() {
           youtubeUrl: form.youtubeUrl || undefined,
         }),
       }, false);
+      setEmailVerificationRequired(result.emailVerificationRequired);
       setSubmitted(true);
     } catch (cause) {
+      if (cause instanceof ArtistApiError && cause.code === "EMAIL_DELIVERY_FAILED") {
+        setEmailVerificationRequired(true);
+        setSubmitted(true);
+        setError(cause.message);
+        return;
+      }
       setError(cause instanceof Error ? cause.message : "We couldn't submit your application. Please try again.");
     } finally {
       setBusy(false);
+    }
+  }
+
+  async function resendVerification() {
+    if (resending) return;
+    setResending(true);
+    setError("");
+    setNotice("");
+    try {
+      const result = await artistApiJson<{ emailVerificationRequired: boolean }>("/api/bff/auth/resend-verification", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: form.email.trim(), password: form.password }),
+      }, false);
+      setNotice(result.emailVerificationRequired ? "A fresh verification link has been sent." : "Your email is already verified. You can sign in.");
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "We couldn't resend the verification link.");
+    } finally {
+      setResending(false);
     }
   }
 
@@ -55,11 +84,22 @@ export default function RegisterPage() {
       <main style={{ maxWidth: 600, margin: "10vh auto", padding: "0 22px" }}>
         <Link href="/" className="artist-brand">orpheo</Link>
         <section className="panel" style={{ marginTop: 48, padding: 28 }}>
-          <div className="eyebrow">APPLICATION SUBMITTED</div>
-          <h1 className="display" style={{ fontSize: 42, margin: "12px 0" }}>You’re on your way.</h1>
+          <div className="eyebrow">{emailVerificationRequired ? "VERIFY YOUR EMAIL" : "APPLICATION SUBMITTED"}</div>
+          <h1 className="display" style={{ fontSize: 42, margin: "12px 0" }}>
+            {emailVerificationRequired ? "Check your inbox." : "You’re on your way."}
+          </h1>
           <p className="muted" style={{ fontSize: 14, lineHeight: 1.8 }}>
-            Your artist application has been received. Sign in with the email and password you just used to follow its status and respond if the Orpheo team requests more information.
+            {emailVerificationRequired
+              ? "Your application is saved. Verify your email before the team can review it or you can sign in to follow its status."
+              : "Your artist application has been received. Sign in to follow its status and respond if the Orpheo team requests more information."}
           </p>
+          {error && <p role="alert" className="muted">{error}</p>}
+          {notice && <p role="status" className="muted">{notice}</p>}
+          {emailVerificationRequired && (
+            <button type="button" className="secondary" style={{ marginTop: 18 }} disabled={resending} onClick={() => void resendVerification()}>
+              {resending ? "Sending…" : "Resend verification email"}
+            </button>
+          )}
           <Link href="/login" className="primary" style={{ display: "inline-flex", marginTop: 18 }}>Continue to sign in</Link>
         </section>
       </main>

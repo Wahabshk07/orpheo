@@ -1,5 +1,5 @@
 import {
-  ConflictException, ForbiddenException, Injectable, Logger, UnauthorizedException,
+  ConflictException, ForbiddenException, Injectable, Logger, ServiceUnavailableException, UnauthorizedException,
 } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { ConfigService } from '@nestjs/config';
@@ -9,11 +9,13 @@ import { createHash, randomBytes } from 'node:crypto';
 import { PrismaService } from '../database/prisma.service';
 import { LoginDto } from './dto/login.dto';
 import { RegisterDto } from './dto/register.dto';
+import { RegisterArtistDto } from './dto/register-artist.dto';
 import { EmailService } from './email.service';
 
 const ACCESS_TOKEN_TTL = '15m';
 const REFRESH_TOKEN_DAYS = 30;
 const RESET_TOKEN_MINUTES = 30;
+const EMAIL_VERIFICATION_HOURS = 24;
 
 @Injectable()
 export class AuthService {
@@ -28,6 +30,20 @@ export class AuthService {
 
   private hashToken(token: string) {
     return createHash('sha256').update(token).digest('hex');
+  }
+
+  private async sendArtistEmailVerification(email: string, token: string) {
+    const artistUrl = this.config.get<string>('ARTIST_WEB_URL', 'http://localhost:3001').replace(/\/$/, '');
+    try {
+      await this.email.sendEmailVerification(email, `${artistUrl}/verify-email?token=${encodeURIComponent(token)}`);
+    } catch (error) {
+      await this.prisma.emailVerificationToken.deleteMany({ where: { tokenHash: this.hashToken(token) } });
+      this.logger.error('Artist email verification delivery failed', error instanceof Error ? error.message : undefined);
+      throw new ServiceUnavailableException({
+        code: 'EMAIL_DELIVERY_FAILED',
+        message: 'We could not send the verification email. Please use the resend option or try again later.',
+      });
+    }
   }
 
   private async issueSession(userId: string, metadata?: { userAgent?: string; ipAddress?: string }) {
@@ -69,18 +85,23 @@ export class AuthService {
     return this.issueSession(user.id, metadata);
   }
 
-  async registerArtistApplication(dto: { email: string; password: string; displayName: string; stageName: string; city: string; genres: string[]; bio?: string; instagramUrl?: string; spotifyUrl?: string; youtubeUrl?: string }) {
+  async registerArtistApplication(dto: RegisterArtistDto) {
     const email = dto.email.trim().toLowerCase();
-    const passwordHash = await argon2.hash(dto.password, { type: argon2.argon2id });
-    return this.prisma.$transaction(async (tx) => {
-      const existing = await tx.user.findUnique({ where: { email }, select: { id: true, passwordHash: true, status: true, artistApplication: { select: { id: true } }, artistProfile: { select: { id: true } } } });
+    const token = randomBytes(32).toString('base64url');
+    const tokenHash = this.hashToken(token);
+    const expiresAt = new Date(Date.now() + EMAIL_VERIFICATION_HOURS * 60 * 60 * 1000);
+    const result = await this.prisma.$transaction(async (tx) => {
+      const existing = await tx.user.findUnique({ where: { email }, select: { id: true, passwordHash: true, status: true, emailVerifiedAt: true, artistApplication: { select: { id: true } }, artistProfile: { select: { id: true } } } });
       let userId: string;
+      let emailVerifiedAt: Date | null;
+      let applicationId: string;
       if (existing) {
         if (existing.status !== UserStatus.ACTIVE || !await argon2.verify(existing.passwordHash, dto.password)) {
           throw new UnauthorizedException('Email or password is incorrect');
         }
         if (existing.artistApplication || existing.artistProfile) throw new ConflictException('An artist application or profile already exists for this account. Sign in to check its status.');
         userId = existing.id;
+        emailVerifiedAt = existing.emailVerifiedAt;
         await tx.artistProfile.create({ data: {
           userId, stageName: dto.stageName.trim(), city: dto.city.trim(),
           genres: [...new Set(dto.genres.map((genre) => genre.trim()).filter(Boolean))],
@@ -88,35 +109,102 @@ export class AuthService {
           spotifyUrl: dto.spotifyUrl || null, youtubeUrl: dto.youtubeUrl || null,
         } });
         const application = await tx.artistApplication.create({ data: { userId, status: 'PENDING_REVIEW' }, select: { id: true } });
-        return { applicationId: application.id, status: 'PENDING_REVIEW' as const, existingAccount: true };
+        applicationId = application.id;
+      } else {
+        const passwordHash = await argon2.hash(dto.password, { type: argon2.argon2id });
+        const user = await tx.user.create({
+          data: {
+            email, passwordHash,
+            profile: { create: { displayName: dto.displayName.trim() } },
+            artistProfile: { create: {
+              stageName: dto.stageName.trim(), city: dto.city.trim(),
+              genres: [...new Set(dto.genres.map((genre) => genre.trim()).filter(Boolean))],
+              bio: dto.bio?.trim() || null, instagramUrl: dto.instagramUrl || null,
+              spotifyUrl: dto.spotifyUrl || null, youtubeUrl: dto.youtubeUrl || null,
+            } },
+            artistApplication: { create: { status: 'PENDING_REVIEW' } },
+          },
+          select: { id: true },
+        });
+        userId = user.id;
+        emailVerifiedAt = null;
+        const application = await tx.artistApplication.findUniqueOrThrow({ where: { userId }, select: { id: true } });
+        applicationId = application.id;
       }
-      const user = await tx.user.create({
-        data: {
-          email, passwordHash,
-          profile: { create: { displayName: dto.displayName.trim() } },
-          artistProfile: { create: {
-            stageName: dto.stageName.trim(), city: dto.city.trim(),
-            genres: [...new Set(dto.genres.map((genre) => genre.trim()).filter(Boolean))],
-            bio: dto.bio?.trim() || null, instagramUrl: dto.instagramUrl || null,
-            spotifyUrl: dto.spotifyUrl || null, youtubeUrl: dto.youtubeUrl || null,
-          } },
-          artistApplication: { create: { status: 'PENDING_REVIEW' } },
-        },
-        select: { id: true },
-      });
-      const application = await tx.artistApplication.findUniqueOrThrow({ where: { userId: user.id }, select: { id: true } });
-      return { applicationId: application.id, status: 'PENDING_REVIEW' as const, existingAccount: false };
+      if (!emailVerifiedAt) {
+        await tx.emailVerificationToken.deleteMany({ where: { userId } });
+        await tx.emailVerificationToken.create({ data: { userId, tokenHash, expiresAt } });
+      }
+      return {
+        applicationId,
+        status: 'PENDING_REVIEW' as const,
+        existingAccount: Boolean(existing),
+        emailVerificationRequired: !emailVerifiedAt,
+        verificationToken: emailVerifiedAt ? undefined : token,
+      };
     });
+    if (result.verificationToken) {
+      await this.sendArtistEmailVerification(email, result.verificationToken);
+    }
+    const response = { ...result };
+    delete response.verificationToken;
+    return response;
+  }
+
+  async verifyEmail(token: string) {
+    const tokenHash = this.hashToken(token);
+    const now = new Date();
+    return this.prisma.$transaction(async (tx) => {
+      const verification = await tx.emailVerificationToken.findUnique({ where: { tokenHash }, select: { id: true, userId: true, expiresAt: true, usedAt: true } });
+      if (!verification || verification.usedAt || verification.expiresAt <= now) {
+        throw new UnauthorizedException('This verification link is invalid or has expired.');
+      }
+      const claimed = await tx.emailVerificationToken.updateMany({
+        where: { id: verification.id, usedAt: null, expiresAt: { gt: now } },
+        data: { usedAt: now },
+      });
+      if (claimed.count !== 1) throw new UnauthorizedException('This verification link is invalid or has expired.');
+      await tx.user.update({ where: { id: verification.userId }, data: { emailVerifiedAt: now } });
+      await tx.emailVerificationToken.deleteMany({ where: { userId: verification.userId, id: { not: verification.id } } });
+      return { verified: true };
+    });
+  }
+
+  async resendArtistEmailVerification(dto: LoginDto) {
+    const email = dto.email.trim().toLowerCase();
+    const user = await this.prisma.user.findUnique({
+      where: { email },
+      select: { id: true, email: true, passwordHash: true, status: true, emailVerifiedAt: true, artistApplication: { select: { id: true } } },
+    });
+    if (!user || user.status !== UserStatus.ACTIVE || !await argon2.verify(user.passwordHash, dto.password)) {
+      throw new UnauthorizedException('Email or password is incorrect');
+    }
+    if (!user.artistApplication) throw new ForbiddenException('No artist application is waiting for email verification.');
+    if (user.emailVerifiedAt) return { emailVerificationRequired: false };
+
+    const token = randomBytes(32).toString('base64url');
+    const now = new Date();
+    await this.prisma.$transaction(async (tx) => {
+      await tx.emailVerificationToken.deleteMany({ where: { userId: user.id } });
+      await tx.emailVerificationToken.create({
+        data: { userId: user.id, tokenHash: this.hashToken(token), expiresAt: new Date(now.getTime() + EMAIL_VERIFICATION_HOURS * 60 * 60 * 1000) },
+      });
+    });
+    await this.sendArtistEmailVerification(user.email, token);
+    return { emailVerificationRequired: true };
   }
 
   private async resolveArtistPortalRole(userId: string): Promise<'ADMIN' | 'OPERATOR' | 'ARTIST' | 'APPLICANT'> {
     const user = await this.prisma.user.findUnique({
       where: { id: userId },
-      select: { status: true, roles: true, artistApplication: { select: { status: true } } },
+      select: { status: true, roles: true, emailVerifiedAt: true, artistApplication: { select: { status: true } } },
     });
     if (!user || user.status !== UserStatus.ACTIVE) throw new UnauthorizedException('Account is unavailable');
     if (user.roles.includes('ADMIN')) return 'ADMIN';
     if (user.roles.includes('OPERATOR')) return 'OPERATOR';
+    if (user.artistApplication && !user.emailVerifiedAt) {
+      throw new ForbiddenException({ code: 'EMAIL_NOT_VERIFIED', message: 'Verify your email before accessing your artist application.' });
+    }
     if (user.artistApplication?.status === 'APPROVED' && user.roles.includes('ARTIST')) return 'ARTIST';
     if (user.artistApplication) return 'APPLICANT';
     throw new ForbiddenException({ code: 'NOT_AN_ARTIST_YET', message: 'You are not an artist yet. Your Orpheo account does not currently have an approved artist profile.' });

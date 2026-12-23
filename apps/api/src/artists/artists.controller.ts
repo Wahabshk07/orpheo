@@ -13,6 +13,7 @@ import { ArtistsService } from './artists.service';
 import { MusicService } from '../music/music.service';
 import { RespondArtistInformationDto } from './dto/respond-artist-information.dto';
 import { UpsertArtistProfileDto } from './dto/upsert-artist-profile.dto';
+import { VerifyEmailDto } from '../auth/dto/verify-email.dto';
 
 const REFRESH_COOKIE = 'orpheo_artist_refresh';
 type AuthRequest = Request & { user: { userId: string } };
@@ -32,6 +33,18 @@ export class ArtistsController {
   register(@Req() request: Request, @Body() dto: RegisterArtistDto) {
     this.assertTrustedOrigin(request);
     return this.auth.registerArtistApplication(dto);
+  }
+
+  @Post('portal/verify-email')
+  verifyEmail(@Req() request: Request, @Body() dto: VerifyEmailDto) {
+    this.assertTrustedOrigin(request);
+    return this.auth.verifyEmail(dto.token);
+  }
+
+  @Post('portal/resend-verification')
+  resendEmailVerification(@Req() request: Request, @Body() dto: LoginDto) {
+    this.assertTrustedOrigin(request);
+    return this.auth.resendArtistEmailVerification(dto);
   }
 
   @Post('portal/login')

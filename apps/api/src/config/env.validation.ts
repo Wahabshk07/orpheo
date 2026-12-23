@@ -10,6 +10,7 @@ const environmentSchema = z.object({
   SOCKET_IO_ADAPTER: z.enum(['redis']).default('redis'),
   METRICS_TOKEN: z.string().min(32).optional(),
   WEB_URL: z.string().url().default('http://localhost:3000'),
+  ARTIST_WEB_URL: z.string().url().default('http://localhost:3001'),
   CORS_ORIGINS: z.string().optional().refine(
     (value) => !value || value.split(',').every((origin) => z.string().url().safeParse(origin.trim()).success),
     'CORS_ORIGINS must be a comma-separated list of valid URLs',
@@ -46,7 +47,8 @@ export function validateEnvironment(config: Record<string, unknown>) {
     const issues = result.error.issues.map((issue) => `${issue.path.join('.') || 'environment'}: ${issue.message}`).join('; ');
     throw new Error(`API environment validation failed: ${issues}`);
   }
-  if (result.data.NODE_ENV === 'production' && !result.data.RESEND_API_KEY) throw new Error('RESEND_API_KEY is required in production to send password reset emails');
+  if (result.data.NODE_ENV === 'production' && !result.data.RESEND_API_KEY) throw new Error('RESEND_API_KEY is required in production to send account emails');
+  if (result.data.NODE_ENV === 'production' && !source.ARTIST_WEB_URL) throw new Error('ARTIST_WEB_URL is required in production to send artist email verification links');
   if (result.data.MUSIC_STORAGE_DRIVER === 's3') {
     const missing = (['MUSIC_S3_ENDPOINT', 'MUSIC_S3_BUCKET', 'MUSIC_S3_ACCESS_KEY_ID', 'MUSIC_S3_SECRET_ACCESS_KEY'] as const)
       .filter((name) => !result.data[name]);

@@ -33,7 +33,10 @@ export class ArtistsService {
     const validStatuses = Object.values(ArtistApplicationStatus);
     if (status && !validStatuses.includes(status as ArtistApplicationStatus)) throw new BadRequestException('Invalid application status');
     return this.prisma.artistApplication.findMany({
-      where: status ? { status: status as ArtistApplicationStatus } : { status: { in: ['PENDING_REVIEW', 'INFORMATION_REQUESTED'] } },
+      where: {
+        status: status ? status as ArtistApplicationStatus : { in: ['PENDING_REVIEW', 'INFORMATION_REQUESTED'] },
+        user: { is: { emailVerifiedAt: { not: null } } },
+      },
       orderBy: { submittedAt: 'asc' },
       select: { id: true, status: true, submittedAt: true, reviewedAt: true, operatorNote: true,
         reviews: { orderBy: { createdAt: 'desc' }, select: { action: true, note: true, createdAt: true, reviewerId: true } },
@@ -46,18 +49,22 @@ export class ArtistsService {
       where: { userId },
       select: {
         id: true, status: true, submittedAt: true, operatorNote: true,
+        user: { select: { emailVerifiedAt: true } },
         reviews: { orderBy: { createdAt: 'asc' }, select: { action: true, note: true, createdAt: true } },
       },
     });
     if (!application) throw new NotFoundException('Artist application not found');
-    return application;
+    const { user, ...details } = application;
+    if (!user.emailVerifiedAt) throw new ForbiddenException({ code: 'EMAIL_NOT_VERIFIED', message: 'Verify your email before viewing your artist application.' });
+    return details;
   }
 
   async respondToInformationRequest(userId: string, message: string) {
     const application = await this.prisma.artistApplication.findUnique({
-      where: { userId }, select: { id: true, status: true },
+      where: { userId }, select: { id: true, status: true, user: { select: { emailVerifiedAt: true } } },
     });
     if (!application) throw new NotFoundException('Artist application not found');
+    if (!application.user.emailVerifiedAt) throw new ForbiddenException({ code: 'EMAIL_NOT_VERIFIED', message: 'Verify your email before responding to an application request.' });
     if (application.status !== 'INFORMATION_REQUESTED') {
       throw new ConflictException('There is no open information request for this application.');
     }
@@ -78,10 +85,11 @@ export class ArtistsService {
 
   async reviewApplication(applicationId: string, reviewerId: string, dto: ReviewArtistApplicationDto) {
     const application = await this.prisma.artistApplication.findUnique({
-      where: { id: applicationId }, select: { id: true, userId: true, status: true },
+      where: { id: applicationId }, select: { id: true, userId: true, status: true, user: { select: { emailVerifiedAt: true } } },
     });
     if (!application) throw new NotFoundException('Artist application not found');
     if (application.userId === reviewerId) throw new ForbiddenException('You cannot review your own artist application');
+    if (!application.user.emailVerifiedAt) throw new ConflictException('The applicant must verify their email before the application can be reviewed.');
 
     const transitions: Record<ArtistApplicationStatus, ReviewArtistApplicationDto['action'][]> = {
       PENDING_REVIEW: ['APPROVE', 'REJECT', 'REQUEST_INFORMATION'],
@@ -115,7 +123,7 @@ export class ArtistsService {
       const roles = new Set<UserRole>(user.roles);
       if (nextStatus === 'APPROVED') roles.add('ARTIST'); else roles.delete('ARTIST');
       await tx.user.update({ where: { id: application.userId }, data: { roles: { set: [...roles] } } });
-      if (nextStatus === 'REJECTED' || nextStatus === 'SUSPENDED') {
+      if (nextStatus === 'APPROVED' || nextStatus === 'REJECTED' || nextStatus === 'SUSPENDED') {
         await tx.authSession.updateMany({
           where: { userId: application.userId, revokedAt: null },
           data: { revokedAt: new Date() },

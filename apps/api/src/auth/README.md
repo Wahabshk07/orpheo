@@ -4,7 +4,7 @@
 
 ## Purpose
 
-Authentication: registration/login, access-token validation, refresh sessions, password reset, email, guards and tests. Never log raw credentials or tokens.
+Authentication: registration/login, access-token validation, refresh sessions, password reset, artist email verification, email, guards and tests. Never log raw credentials or tokens.
 
 ## Files
 

@@ -24,6 +24,15 @@ describe('API deployment topology validation', () => {
     expect(() => validateEnvironment({ ...required, NODE_ENV: 'production' })).toThrow(/RESEND_API_KEY is required/);
   });
 
+  it('requires the Artist Studio URL in production', () => {
+    expect(() => validateEnvironment({
+      ...required, NODE_ENV: 'production', RESEND_API_KEY: 're_test',
+    })).toThrow(/ARTIST_WEB_URL is required/);
+    expect(validateEnvironment({
+      ...required, NODE_ENV: 'production', RESEND_API_KEY: 're_test', ARTIST_WEB_URL: 'https://artists.example.com',
+    }).ARTIST_WEB_URL).toBe('https://artists.example.com');
+  });
+
   it('allows multiple API replicas when the Redis socket adapter is configured', () => {
     process.env.API_REPLICAS = '2';
     expect(validateEnvironment({
@@ -60,6 +69,8 @@ describe('Music storage validation', () => {
   });
 
   it('requires HTTPS in production', () => {
-    expect(() => validateEnvironment({ ...s3, NODE_ENV: 'production', RESEND_API_KEY: 're_test' })).toThrow(/HTTPS/);
+    expect(() => validateEnvironment({
+      ...s3, NODE_ENV: 'production', RESEND_API_KEY: 're_test', ARTIST_WEB_URL: 'https://artists.example.com',
+    })).toThrow(/HTTPS/);
   });
 });

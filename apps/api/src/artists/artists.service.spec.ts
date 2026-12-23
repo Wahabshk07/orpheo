@@ -10,6 +10,45 @@ describe('ArtistsService application review workflow', () => {
 
   beforeEach(() => jest.clearAllMocks());
 
+  it('only lists applications with verified email addresses', async () => {
+    prisma.artistApplication.findMany.mockResolvedValue([]);
+    await service.listApplications();
+    expect(prisma.artistApplication.findMany).toHaveBeenCalledWith(expect.objectContaining({
+      where: expect.objectContaining({ user: { is: { emailVerifiedAt: { not: null } } } }),
+    }));
+  });
+
+  it('does not allow review before the applicant verifies their email', async () => {
+    prisma.artistApplication.findUnique.mockResolvedValue({
+      id: 'application-1', userId: 'artist-1', status: 'PENDING_REVIEW', user: { emailVerifiedAt: null },
+    });
+    await expect(service.reviewApplication('application-1', 'operator-1', { action: 'APPROVE' }))
+      .rejects.toBeInstanceOf(ConflictException);
+    expect(prisma.$transaction).not.toHaveBeenCalled();
+  });
+
+  it('does not expose application status or response actions before email verification', async () => {
+    prisma.artistApplication.findUnique.mockResolvedValue({
+      id: 'application-1', status: 'INFORMATION_REQUESTED',
+      user: { emailVerifiedAt: null },
+    });
+    await expect(service.getMyApplication('artist-1')).rejects.toMatchObject({
+      response: { code: 'EMAIL_NOT_VERIFIED' },
+    });
+    await expect(service.respondToInformationRequest('artist-1', 'A useful response'))
+      .rejects.toMatchObject({ response: { code: 'EMAIL_NOT_VERIFIED' } });
+  });
+
+  it('returns application status without exposing the verification timestamp', async () => {
+    prisma.artistApplication.findUnique.mockResolvedValue({
+      id: 'application-1', status: 'PENDING_REVIEW', submittedAt: new Date(), operatorNote: null,
+      reviews: [], user: { emailVerifiedAt: new Date() },
+    });
+    const application = await service.getMyApplication('artist-1');
+    expect(application).toMatchObject({ id: 'application-1', status: 'PENDING_REVIEW' });
+    expect(application).not.toHaveProperty('user');
+  });
+
   it('records an approval and grants the artist role atomically', async () => {
     const tx = {
       artistApplication: {
@@ -21,8 +60,11 @@ describe('ArtistsService application review workflow', () => {
         findUniqueOrThrow: jest.fn().mockResolvedValue({ roles: ['LISTENER'] }),
         update: jest.fn().mockResolvedValue({}),
       },
+      authSession: { updateMany: jest.fn().mockResolvedValue({ count: 1 }) },
     };
-    prisma.artistApplication.findUnique.mockResolvedValue({ id: 'application-1', userId: 'artist-1', status: 'PENDING_REVIEW' });
+    prisma.artistApplication.findUnique.mockResolvedValue({
+      id: 'application-1', userId: 'artist-1', status: 'PENDING_REVIEW', user: { emailVerifiedAt: new Date() },
+    });
     prisma.$transaction.mockImplementation((work: (client: typeof tx) => unknown) => work(tx));
 
     await service.reviewApplication('application-1', 'operator-1', { action: 'APPROVE' });
@@ -38,6 +80,7 @@ describe('ArtistsService application review workflow', () => {
       where: { id: 'artist-1' },
       data: { roles: { set: ['LISTENER', 'ARTIST'] } },
     });
+    expect(tx.authSession.updateMany).toHaveBeenCalled();
   });
 
   it('rejects a stale concurrent review without recording a second decision', async () => {
@@ -46,7 +89,9 @@ describe('ArtistsService application review workflow', () => {
       artistReview: { create: jest.fn() },
       user: { findUniqueOrThrow: jest.fn(), update: jest.fn() },
     };
-    prisma.artistApplication.findUnique.mockResolvedValue({ id: 'application-1', userId: 'artist-1', status: 'PENDING_REVIEW' });
+    prisma.artistApplication.findUnique.mockResolvedValue({
+      id: 'application-1', userId: 'artist-1', status: 'PENDING_REVIEW', user: { emailVerifiedAt: new Date() },
+    });
     prisma.$transaction.mockImplementation((work: (client: typeof tx) => unknown) => work(tx));
 
     await expect(service.reviewApplication('application-1', 'operator-1', { action: 'APPROVE' }))
@@ -56,14 +101,18 @@ describe('ArtistsService application review workflow', () => {
   });
 
   it('rejects transitions that are not valid for the current status', async () => {
-    prisma.artistApplication.findUnique.mockResolvedValue({ id: 'application-1', userId: 'artist-1', status: 'APPROVED' });
+    prisma.artistApplication.findUnique.mockResolvedValue({
+      id: 'application-1', userId: 'artist-1', status: 'APPROVED', user: { emailVerifiedAt: new Date() },
+    });
     await expect(service.reviewApplication('application-1', 'operator-1', { action: 'APPROVE' }))
       .rejects.toBeInstanceOf(BadRequestException);
     expect(prisma.$transaction).not.toHaveBeenCalled();
   });
 
   it('requires an applicant response before another information request can be issued', async () => {
-    prisma.artistApplication.findUnique.mockResolvedValue({ id: 'application-1', userId: 'artist-1', status: 'INFORMATION_REQUESTED' });
+    prisma.artistApplication.findUnique.mockResolvedValue({
+      id: 'application-1', userId: 'artist-1', status: 'INFORMATION_REQUESTED', user: { emailVerifiedAt: new Date() },
+    });
     await expect(service.reviewApplication('application-1', 'operator-1', {
       action: 'REQUEST_INFORMATION', note: 'Please provide another document.',
     })).rejects.toBeInstanceOf(BadRequestException);
@@ -83,7 +132,9 @@ describe('ArtistsService application review workflow', () => {
       },
       authSession: { updateMany: jest.fn().mockResolvedValue({ count: 2 }) },
     };
-    prisma.artistApplication.findUnique.mockResolvedValue({ id: 'application-1', userId: 'artist-1', status: 'APPROVED' });
+    prisma.artistApplication.findUnique.mockResolvedValue({
+      id: 'application-1', userId: 'artist-1', status: 'APPROVED', user: { emailVerifiedAt: new Date() },
+    });
     prisma.$transaction.mockImplementation((work: (client: typeof tx) => unknown) => work(tx));
 
     await service.reviewApplication('application-1', 'operator-1', { action: 'SUSPEND' });
@@ -99,7 +150,9 @@ describe('ArtistsService application review workflow', () => {
   });
 
   it('prevents an artist from reviewing their own application', async () => {
-    prisma.artistApplication.findUnique.mockResolvedValue({ id: 'application-1', userId: 'operator-1', status: 'PENDING_REVIEW' });
+    prisma.artistApplication.findUnique.mockResolvedValue({
+      id: 'application-1', userId: 'operator-1', status: 'PENDING_REVIEW', user: { emailVerifiedAt: new Date() },
+    });
     await expect(service.reviewApplication('application-1', 'operator-1', { action: 'APPROVE' }))
       .rejects.toBeInstanceOf(ForbiddenException);
   });
@@ -109,7 +162,9 @@ describe('ArtistsService application review workflow', () => {
       artistApplication: { updateMany: jest.fn().mockResolvedValue({ count: 1 }) },
       artistReview: { create: jest.fn().mockResolvedValue({}) },
     };
-    prisma.artistApplication.findUnique.mockResolvedValue({ id: 'application-1', status: 'INFORMATION_REQUESTED' });
+    prisma.artistApplication.findUnique.mockResolvedValue({
+      id: 'application-1', status: 'INFORMATION_REQUESTED', user: { emailVerifiedAt: new Date() },
+    });
     prisma.$transaction.mockImplementation((work: (client: typeof tx) => unknown) => work(tx));
 
     await expect(service.respondToInformationRequest('artist-1', '  Here are the requested details.  '))
@@ -124,7 +179,9 @@ describe('ArtistsService application review workflow', () => {
   });
 
   it('does not accept a response when no information request is open', async () => {
-    prisma.artistApplication.findUnique.mockResolvedValue({ id: 'application-1', status: 'PENDING_REVIEW' });
+    prisma.artistApplication.findUnique.mockResolvedValue({
+      id: 'application-1', status: 'PENDING_REVIEW', user: { emailVerifiedAt: new Date() },
+    });
     await expect(service.respondToInformationRequest('artist-1', 'Here is my response'))
       .rejects.toBeInstanceOf(ConflictException);
     expect(prisma.$transaction).not.toHaveBeenCalled();

@@ -11,9 +11,12 @@ export class ArtistAccessGuard implements CanActivate {
     const request = context.switchToHttp().getRequest<AuthRequest>();
     const userId = request.user?.userId;
     if (!userId) throw new UnauthorizedException();
-    const user = await this.prisma.user.findUnique({ where: { id: userId }, select: { roles: true, status: true, artistApplication: { select: { status: true } } } });
+    const user = await this.prisma.user.findUnique({ where: { id: userId }, select: { roles: true, status: true, emailVerifiedAt: true, artistApplication: { select: { status: true } } } });
     if (!user || user.status !== 'ACTIVE') throw new UnauthorizedException();
     if (user.roles.includes('ADMIN')) return true;
+    if (user.artistApplication && !user.emailVerifiedAt) {
+      throw new ForbiddenException({ code: 'EMAIL_NOT_VERIFIED', message: 'Verify your email before accessing Artist Studio.' });
+    }
     if (user.artistApplication?.status === 'PENDING_REVIEW' || user.artistApplication?.status === 'INFORMATION_REQUESTED') {
       throw new ForbiddenException({ code: 'ARTIST_APPLICATION_PENDING', message: 'Your artist application is under review. You cannot access Artist Studio yet.' });
     }

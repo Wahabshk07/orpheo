@@ -19,6 +19,7 @@ Ordered SQL migrations managed by Prisma. Each child folder is one schema change
 - [`20261201095525_hot_fixses/`](20261201095525_hot_fixses/README.md)
 - [`20261201100000_add_room_message_cursor_index/`](20261201100000_add_room_message_cursor_index/README.md)
 - [`20261202090000_password_reset_tokens/`](20261202090000_password_reset_tokens/README.md)
+- `20261223160000_artist_email_verification/` — hashed, expiring email-verification tokens.
 
 ## Safe change workflow
 

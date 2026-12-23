@@ -12,6 +12,7 @@ Validated transport DTOs for auth endpoints. Business rules belong in services a
 - `login.dto.ts` — Implementation/configuration; read with its owning feature.
 - `register.dto.ts` — Implementation/configuration; read with its owning feature.
 - `reset-password.dto.ts` — Implementation/configuration; read with its owning feature.
+- `verify-email.dto.ts` — Validates one-time email verification tokens.
 
 ## Safe change workflow
 

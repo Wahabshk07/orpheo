@@ -13,11 +13,16 @@ export default function LoginPage() {
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [resending, setResending] = useState(false);
+  const [verificationNotice, setVerificationNotice] = useState("");
+  const [needsVerification, setNeedsVerification] = useState(false);
 
   async function submit() {
     if (busy) return;
     setBusy(true);
     setError("");
+    setNeedsVerification(false);
+    setVerificationNotice("");
     try {
       const data = await artistApiJson<LoginResponse>("/api/bff/auth/login", {
         method: "POST",
@@ -30,9 +35,30 @@ export default function LoginPage() {
         router.push("/application-pending");
         return;
       }
+      if (cause instanceof ArtistApiError && cause.code === "EMAIL_NOT_VERIFIED") setNeedsVerification(true);
       setError(cause instanceof Error ? cause.message : "We couldn't sign you in. Please try again.");
     } finally {
       setBusy(false);
+    }
+  }
+
+  async function resendVerification() {
+    if (resending) return;
+    setResending(true);
+    setError("");
+    setVerificationNotice("");
+    try {
+      const result = await artistApiJson<{ emailVerificationRequired: boolean }>("/api/bff/auth/resend-verification", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: email.trim(), password }),
+      }, false);
+      setVerificationNotice(result.emailVerificationRequired ? "A fresh verification link has been sent." : "Your email is already verified. Sign in to continue.");
+      if (!result.emailVerificationRequired) setNeedsVerification(false);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "We couldn't resend the verification link.");
+    } finally {
+      setResending(false);
     }
   }
 
@@ -46,6 +72,8 @@ export default function LoginPage() {
         <div className="field"><label htmlFor="password">Password</label><input id="password" type="password" autoComplete="current-password" value={password} onChange={(event) => setPassword(event.target.value)} required maxLength={128} /></div>
         <button className="primary" type="submit" disabled={busy || !email.trim() || !password}>{busy ? "Signing in…" : "Sign in"}</button>
         {error && <p role="alert" style={{ color: "#b91c1c", fontSize: 13 }}>{error}</p>}
+        {needsVerification && <button className="secondary" type="button" disabled={resending} onClick={() => void resendVerification()}>{resending ? "Sending…" : "Resend verification email"}</button>}
+        {verificationNotice && <p role="status" className="muted">{verificationNotice}</p>}
       </form>
       <p className="muted" style={{ fontSize: 13, marginTop: 24 }}>
         New to Orpheo? <Link href="/register" style={{ color: "var(--accent)" }}>Register as an artist</Link>

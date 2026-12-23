@@ -35,7 +35,8 @@ Create a production `.env` beside `docker-compose.prod.yml`:
 
 ```env
 WEB_URL=https://your-vercel-domain.vercel.app
-CORS_ORIGINS=https://your-vercel-domain.vercel.app,https://your-custom-domain.com
+ARTIST_WEB_URL=https://artists.your-domain.com
+CORS_ORIGINS=https://your-vercel-domain.vercel.app,https://your-custom-domain.com,https://artists.your-domain.com
 POSTGRES_PASSWORD=replace-with-a-long-url-safe-random-secret
 REDIS_PASSWORD=replace-with-a-long-url-safe-random-secret
 JWT_ACCESS_SECRET=replace-with-at-least-32-random-characters
@@ -46,6 +47,8 @@ YOUTUBE_API_KEY=
 SPOTIFY_CLIENT_ID=
 SPOTIFY_CLIENT_SECRET=
 SPOTIFY_MARKET=PK
+RESEND_API_KEY=re_your-production-key
+EMAIL_FROM=Orpheo <no-reply@your-domain.com>
 ```
 
 Use URL-safe characters for the database and Redis passwords because they are embedded in connection URLs. Generate independent secrets; do not commit `.env`.
@@ -63,7 +66,7 @@ The API binds to localhost by default so it can sit behind a TLS reverse proxy. 
 ## 3. Production frontend/API settings
 
 - Set `NEXT_PUBLIC_API_URL` to the public API origin, without a trailing slash.
-- Set `WEB_URL` and `CORS_ORIGINS` to exact frontend origins (scheme and host); include each production custom domain explicitly.
+- Set `WEB_URL`, `ARTIST_WEB_URL` and `CORS_ORIGINS` to exact frontend origins (scheme and host); include each production custom domain explicitly. Artist verification links use `ARTIST_WEB_URL`.
 - Configure the API host's TLS certificate and WebSocket upgrade forwarding.
 - The API always attaches the Socket.IO Redis adapter (`SOCKET_IO_ADAPTER=redis`). Keep `API_REPLICAS=1` until sticky sessions (or websocket-only clients) are verified at the load balancer; then raise replicas only after cross-instance broadcast and presence checks pass.
 - Keep PostgreSQL, Redis, and `music_data` on persistent storage. Configure automated database backups and test restoration.
