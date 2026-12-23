@@ -14,6 +14,7 @@ Playwright end-to-end tests for authentication, rooms, accessibility, realtime r
 - `helpers.ts` — Console/pageerror production gates.
 - `marketing.spec.ts` — Marketing routes.
 - `realtime-recovery.spec.ts` — API process-restart persistence and reconnect storms.
+- `room-music-layout.spec.ts` — Long track titles must not widen the room music page.
 - `rooms.spec.ts` — Room and multi-user workflows.
 
 ## Projects
