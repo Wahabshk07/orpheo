@@ -42,7 +42,7 @@ export default function RoomMusicPage() {
   return (
     <main className="mx-auto min-h-screen max-w-[1400px] px-5 pb-16 sm:px-8 lg:px-12">
       <SiteHeader />
-      <section className="mx-auto max-w-5xl py-10">
+      <section className="mx-auto min-w-0 max-w-5xl py-6 sm:py-10">
         <Link
           href={`/rooms/${roomId}`}
           className="inline-flex items-center gap-2 text-xs text-muted-foreground hover:text-foreground"
@@ -50,12 +50,12 @@ export default function RoomMusicPage() {
           <ArrowLeft size={14} /> Back to room
         </Link>
 
-        <div className="mt-8 flex flex-wrap items-end justify-between gap-4">
+        <div className="mt-6 flex min-w-0 flex-wrap items-end justify-between gap-4 sm:mt-8">
           <div>
             <p className="text-xs font-semibold tracking-[.18em] text-primary">
               THE SOUNDTRACK
             </p>
-            <h1 className="mt-2 text-4xl font-semibold tracking-tight">
+            <h1 className="mt-2 max-w-full break-words text-3xl font-semibold tracking-tight sm:text-4xl">
               Room music
             </h1>
             <p className="mt-2 text-sm text-muted-foreground">
@@ -102,7 +102,7 @@ export default function RoomMusicPage() {
             />
           )}
 
-        <div className="mt-8 grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,.9fr)]">
+        <div className="mt-6 grid min-w-0 gap-6 lg:mt-8 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,.9fr)]">
           <MusicLibraryPanel
             tracks={tracks}
             query={query}
@@ -111,7 +111,7 @@ export default function RoomMusicPage() {
             onAdd={(trackId) => void addTrack(trackId)}
           />
 
-          <div className="space-y-6">
+          <div className="min-w-0 space-y-6">
             <SharedQueuePanel
               queue={queue}
               playing={playing}

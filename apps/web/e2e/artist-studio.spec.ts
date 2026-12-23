@@ -81,3 +81,74 @@ test.describe("Artist Studio access gate", () => {
   });
 
 });
+
+test.describe("Artist Portal onboarding and applicant workflow", () => {
+  test("submits registration and shows the sign-in confirmation without creating a client session", async ({ page }) => {
+    await page.route("**/api/bff/auth/register", (route) =>
+      route.fulfill({ status: 201, contentType: "application/json", body: JSON.stringify({ success: true, verificationRequired: true }) }),
+    );
+
+    await page.goto(`${artistURL}/register`);
+    await page.getByLabel("Your name").fill("Test Artist");
+    await page.getByLabel("Email address").fill("artist@example.test");
+    await page.getByLabel("Password").fill("StrongPass123!");
+    await page.getByRole("button", { name: "Continue to artist profile" }).click();
+    await page.getByLabel("Artist / stage name").fill("Test Artist");
+    await page.getByLabel("City").fill("Lahore");
+    await page.getByRole("button", { name: "Pop" }).click();
+    await page.getByRole("button", { name: "Submit application" }).click();
+
+    await expect(page.getByRole("heading", { name: "You’re on your way." })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Continue to sign in" })).toHaveAttribute("href", "/login");
+  });
+
+  test("shows an actionable error when registration cannot be submitted", async ({ page }) => {
+    await page.route("**/api/bff/auth/register", (route) =>
+      route.fulfill({
+        status: 409,
+        contentType: "application/json",
+        body: JSON.stringify({ code: "EMAIL_ALREADY_REGISTERED", message: "An account with this email already exists. Sign in to continue." }),
+      }),
+    );
+
+    await page.goto(`${artistURL}/register`);
+    await page.getByLabel("Your name").fill("Test Artist");
+    await page.getByLabel("Email address").fill("artist@example.test");
+    await page.getByLabel("Password").fill("StrongPass123!");
+    await page.getByRole("button", { name: "Continue to artist profile" }).click();
+    await page.getByLabel("Artist / stage name").fill("Test Artist");
+    await page.getByLabel("City").fill("Lahore");
+    await page.getByRole("button", { name: "Pop" }).click();
+    await page.getByRole("button", { name: "Submit application" }).click();
+
+    await expect(page.locator('p[role="alert"]')).toContainText("An account with this email already exists");
+  });
+
+  test("lets an applicant respond to an operator information request", async ({ page }) => {
+    await mockPortalSession(page, "APPLICANT");
+    await page.route("**/api/bff/artists/application", async (route) => {
+      if (route.request().method() === "POST") {
+        await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ success: true }) });
+        return;
+      }
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({
+          id: "application-test",
+          status: "INFORMATION_REQUESTED",
+          submittedAt: "2026-12-20T12:00:00.000Z",
+          operatorNote: "Please share a link to your recent work.",
+          reviews: [],
+        }),
+      });
+    });
+
+    await page.goto(`${artistURL}/application-pending`);
+    await expect(page.getByRole("heading", { name: "We need a little more information." })).toBeVisible();
+    await page.getByLabel("Your response").fill("Here is a link to my recent work.");
+    await page.getByRole("button", { name: "Send response" }).click();
+
+    await expect(page.getByRole("status")).toContainText("Your response has been sent");
+  });
+});

@@ -244,6 +244,15 @@ export class MusicService {
     return null;
   }
 
+  listArtistUploads(userId: string) {
+    return this.prisma.musicTrack.findMany({
+      where: { provider: MusicProvider.UPLOAD, uploadedById: userId, isAvailable: true },
+      select: trackSelect,
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+      take: 100,
+    });
+  }
+
   async streamTrack(trackId: string, userId: string, roomId?: string) {
     const track = await this.prisma.musicTrack.findUnique({ where: { id: trackId } });
     if (!track || !track.isAvailable) throw new NotFoundException('Track not found');

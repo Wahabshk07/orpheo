@@ -26,7 +26,7 @@ export function SharedQueuePanel({
   onRemove,
 }: SharedQueuePanelProps) {
   return (
-    <section className="rounded-2xl border border-border bg-muted p-5">
+    <section className="min-w-0 overflow-hidden rounded-2xl border border-border bg-muted p-4 sm:p-5">
       <h2 className="flex items-center gap-2 font-semibold">
         <ListMusic size={16} className="text-orange-300" /> Shared queue
       </h2>
@@ -37,10 +37,10 @@ export function SharedQueuePanel({
           const isPlaying = isCurrentTrack && playing;
 
           return (
-            <div key={item.id} className="flex items-center gap-3 py-3">
+            <div key={item.id} className="flex min-w-0 flex-wrap items-center gap-2 py-3 sm:flex-nowrap sm:gap-3">
               <span className="w-5 text-xs text-muted-foreground">{index + 1}</span>
-              <div className="min-w-0 flex-1">
-                <p className="truncate text-sm" title={item.track.title}>{item.track.title}</p>
+              <div className="min-w-0 flex-1 basis-[calc(100%-2rem)] sm:basis-auto">
+                <p className="truncate text-sm">{item.track.title}</p>
                 <p className="mt-1 truncate text-xs text-muted-foreground">
                   {item.track.artist ?? item.track.provider}
                 </p>
@@ -105,7 +105,7 @@ export function SharedQueuePanel({
         )}
       </div>
 
-      <div className="mt-4 flex gap-2 border-t border-border pt-4">
+      <div className="mt-4 flex flex-wrap gap-2 border-t border-border pt-4">
         <button
           type="button"
           disabled={busy || !queue.length}

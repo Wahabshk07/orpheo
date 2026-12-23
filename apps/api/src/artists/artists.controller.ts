@@ -1,4 +1,5 @@
-import { BadRequestException, Body, Controller, Get, Headers, Ip, Param, ParseUUIDPipe, Patch, Post, Put, Query, Req, Res, UseGuards } from '@nestjs/common';
+import { BadRequestException, Body, Controller, Get, Headers, Ip, Param, ParseUUIDPipe, Patch, Post, Put, Query, Req, Res, UploadedFile, UseGuards, UseInterceptors } from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
 import type { Request, Response } from 'express';
 import { AuthService } from '../auth/auth.service';
 import { LoginDto } from '../auth/dto/login.dto';
@@ -9,6 +10,7 @@ import { ArtistAccessGuard } from './guards/artist-access.guard';
 import { OperatorGuard } from './guards/operator.guard';
 import { ReviewArtistApplicationDto } from './dto/review-artist-application.dto';
 import { ArtistsService } from './artists.service';
+import { MusicService } from '../music/music.service';
 import { RespondArtistInformationDto } from './dto/respond-artist-information.dto';
 import { UpsertArtistProfileDto } from './dto/upsert-artist-profile.dto';
 
@@ -17,7 +19,7 @@ type AuthRequest = Request & { user: { userId: string } };
 
 @Controller('artists')
 export class ArtistsController {
-  constructor(private readonly artists: ArtistsService, private readonly auth: AuthService) {}
+  constructor(private readonly artists: ArtistsService, private readonly auth: AuthService, private readonly music: MusicService) {}
 
   private assertTrustedOrigin(request: Request) {
     if (!isAllowedOrigin(request.headers.origin)) throw new BadRequestException('Request origin is not allowed');
@@ -66,6 +68,28 @@ export class ArtistsController {
   @Post('portal/application/respond')
   respondToInformationRequest(@Req() request: AuthRequest, @Body() dto: RespondArtistInformationDto) {
     return this.artists.respondToInformationRequest(request.user.userId, dto.message);
+  }
+
+  @UseGuards(JwtAuthGuard, ArtistAccessGuard)
+  @Get('me/tracks')
+  listMyTracks(@Req() request: AuthRequest) {
+    return this.music.listArtistUploads(request.user.userId);
+  }
+
+  @UseGuards(JwtAuthGuard, ArtistAccessGuard)
+  @Post('me/tracks')
+  @UseInterceptors(FileInterceptor('file', { limits: { fileSize: 25 * 1024 * 1024, files: 1 } }))
+  async uploadMyTrack(
+    @UploadedFile() file: { buffer: Buffer; size: number },
+    @Body('title') title: string,
+    @Body('artist') artist: string,
+    @Body('licenseConfirmed') licenseConfirmed: string,
+    @Req() request: AuthRequest,
+  ) {
+    if (!title?.trim() || title.length > 200) throw new BadRequestException('A title of up to 200 characters is required');
+    return this.music.createUpload(request.user.userId, file, {
+      title, artist, licenseConfirmed: licenseConfirmed === 'true',
+    });
   }
 
   @UseGuards(JwtAuthGuard, ArtistAccessGuard)
