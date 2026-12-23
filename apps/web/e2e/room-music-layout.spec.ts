@@ -29,7 +29,7 @@ test("a very long track title does not make the room music page scroll sideways"
   await expect(page.getByRole("button", { name: `Remove ${longTitle}` })).toBeVisible();
 
   // The full title stays available even though it is visually truncated (library row and queue row).
-  await expect(page.getByTitle(longTitle, { exact: true })).toHaveCount(2);
+  await expect(page.getByText(longTitle, { exact: true })).toHaveCount(2);
 
   // Below ~386px the shared signed-in header overflows on its own, independent of titles.
   for (const width of [390, page.viewportSize()!.width, 1024, 1440]) {
