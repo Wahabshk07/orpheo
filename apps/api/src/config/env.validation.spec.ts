@@ -32,3 +32,34 @@ describe('API deployment topology validation', () => {
     }).API_REPLICAS).toBe(2);
   });
 });
+
+describe('Music storage validation', () => {
+  const base = {
+    DATABASE_URL: 'postgresql://localhost/orpheo',
+    REDIS_URL: 'redis://localhost:6379',
+    JWT_ACCESS_SECRET: 'a'.repeat(32),
+    JWT_REFRESH_SECRET: 'b'.repeat(32),
+  };
+  const s3 = {
+    ...base,
+    MUSIC_STORAGE_DRIVER: 's3',
+    MUSIC_S3_ENDPOINT: 'http://127.0.0.1:8333',
+    MUSIC_S3_BUCKET: 'orpheo-media',
+    MUSIC_S3_ACCESS_KEY_ID: 'test-key',
+    MUSIC_S3_SECRET_ACCESS_KEY: 'test-secret',
+  };
+
+  it('stays on local storage by default, including blank passthrough variables', () => {
+    expect(validateEnvironment(base).MUSIC_STORAGE_DRIVER).toBe('local');
+    expect(validateEnvironment({ ...base, MUSIC_STORAGE_DRIVER: '', MUSIC_S3_ENDPOINT: '' }).MUSIC_STORAGE_DRIVER).toBe('local');
+  });
+
+  it('requires complete S3 settings when enabled', () => {
+    expect(() => validateEnvironment({ ...s3, MUSIC_S3_SECRET_ACCESS_KEY: '' })).toThrow(/MUSIC_S3_SECRET_ACCESS_KEY/);
+    expect(validateEnvironment(s3).MUSIC_S3_URL_TTL_SECONDS).toBe(300);
+  });
+
+  it('requires HTTPS in production', () => {
+    expect(() => validateEnvironment({ ...s3, NODE_ENV: 'production', RESEND_API_KEY: 're_test' })).toThrow(/HTTPS/);
+  });
+});
