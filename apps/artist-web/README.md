@@ -14,6 +14,8 @@ Separately deployable Next.js frontend on port 3001. Talks to the Nest API throu
 4. An operator/admin signs in and reviews only verified applications at `/operator`.
 5. Approval grants `ARTIST`, revokes prior sessions and unlocks Artist Studio after the artist signs in again.
 
+The operator queue supports status filters, search by applicant email/name/city, 20-item pagination, information requests and review history with actor and timestamp.
+
 Refresh cookie: `orpheo_artist_refresh` (HttpOnly). Origin is a CSRF signal only; backend roles are authoritative.
 If verification email delivery fails, the registration screen can resend it after confirming the account password.
 

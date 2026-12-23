@@ -1,6 +1,7 @@
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
-import { ArtistApplicationStatus, UserRole } from '@prisma/client';
+import { ArtistApplicationStatus, Prisma, UserRole } from '@prisma/client';
 import { PrismaService } from '../database/prisma.service';
+import { ListArtistApplicationsDto } from './dto/list-artist-applications.dto';
 import { ReviewArtistApplicationDto } from './dto/review-artist-application.dto';
 import { UpsertArtistProfileDto } from './dto/upsert-artist-profile.dto';
 
@@ -29,19 +30,55 @@ export class ArtistsService {
     });
   }
 
-  listApplications(status?: string) {
-    const validStatuses = Object.values(ArtistApplicationStatus);
-    if (status && !validStatuses.includes(status as ArtistApplicationStatus)) throw new BadRequestException('Invalid application status');
-    return this.prisma.artistApplication.findMany({
-      where: {
-        status: status ? status as ArtistApplicationStatus : { in: ['PENDING_REVIEW', 'INFORMATION_REQUESTED'] },
-        user: { is: { emailVerifiedAt: { not: null } } },
+  async listApplications(query: ListArtistApplicationsDto = new ListArtistApplicationsDto()) {
+    const search = query.search?.trim();
+    const where: Prisma.ArtistApplicationWhereInput = {
+      status: query.status ?? { in: ['PENDING_REVIEW', 'INFORMATION_REQUESTED'] },
+      user: {
+        is: {
+          emailVerifiedAt: { not: null },
+          ...(search ? { OR: [
+            { email: { contains: search, mode: 'insensitive' } },
+            { profile: { is: { displayName: { contains: search, mode: 'insensitive' } } } },
+            { artistProfile: { is: { stageName: { contains: search, mode: 'insensitive' } } } },
+            { artistProfile: { is: { city: { contains: search, mode: 'insensitive' } } } },
+          ] } : {}),
+        },
       },
-      orderBy: { submittedAt: 'asc' },
-      select: { id: true, status: true, submittedAt: true, reviewedAt: true, operatorNote: true,
-        reviews: { orderBy: { createdAt: 'desc' }, select: { action: true, note: true, createdAt: true, reviewerId: true } },
-        user: { select: { id: true, email: true, profile: { select: { displayName: true } }, artistProfile: true } } },
-    });
+    };
+    const [items, total] = await Promise.all([
+      this.prisma.artistApplication.findMany({
+        where,
+        orderBy: [{ submittedAt: 'asc' }, { id: 'asc' }],
+        skip: (query.page - 1) * query.pageSize,
+        take: query.pageSize,
+        select: {
+          id: true, status: true, submittedAt: true, reviewedAt: true, operatorNote: true,
+          reviews: { orderBy: { createdAt: 'desc' }, select: { action: true, note: true, createdAt: true, reviewerId: true } },
+          user: { select: { id: true, email: true, profile: { select: { displayName: true } }, artistProfile: true } },
+        },
+      }),
+      this.prisma.artistApplication.count({ where }),
+    ]);
+    const reviewerIds = [...new Set(items.flatMap(({ reviews }) => reviews.map(({ reviewerId }) => reviewerId)))];
+    const reviewers = reviewerIds.length ? await this.prisma.user.findMany({
+      where: { id: { in: reviewerIds } },
+      select: { id: true, email: true, profile: { select: { displayName: true } } },
+    }) : [];
+    const reviewerById = new Map(reviewers.map((reviewer) => [reviewer.id, reviewer]));
+    return {
+      items: items.map((application) => ({
+        ...application,
+        reviews: application.reviews.map((review) => ({
+          ...review,
+          reviewer: reviewerById.get(review.reviewerId) ?? null,
+        })),
+      })),
+      total,
+      page: query.page,
+      pageSize: query.pageSize,
+      totalPages: Math.max(1, Math.ceil(total / query.pageSize)),
+    };
   }
 
   async getMyApplication(userId: string) {
@@ -73,7 +110,7 @@ export class ArtistsService {
     return this.prisma.$transaction(async (tx) => {
       const claimed = await tx.artistApplication.updateMany({
         where: { id: application.id, status: 'INFORMATION_REQUESTED' },
-        data: { status: 'PENDING_REVIEW', reviewedAt: null, reviewedById: null },
+        data: { status: 'PENDING_REVIEW', reviewedAt: null, reviewedById: null, operatorNote: null },
       });
       if (claimed.count !== 1) throw new ConflictException('This application has already been updated. Refresh and try again.');
       await tx.artistReview.create({

@@ -185,12 +185,34 @@ describe('Authentication HTTP flow (integration)', () => {
       .expect(201);
     expect(operatorLogin.body.portalRole).toBe('OPERATOR');
     const operatorToken = operatorLogin.body.accessToken as string;
+    const workflowMarker = randomUUID();
+    const createVerifiedApplication = async (email: string, displayName: string) => {
+      cleanupEmails.push(email);
+      const user = await prisma!.user.create({
+        data: {
+          email,
+          passwordHash: await argon2.hash(password, { type: argon2.argon2id }),
+          emailVerifiedAt: new Date(),
+          roles: ['LISTENER'],
+          profile: { create: { displayName } },
+          artistProfile: { create: { stageName: displayName, city: 'Lahore', genres: ['Pop'] } },
+          artistApplication: { create: {} },
+        },
+        select: { artistApplication: { select: { id: true } } },
+      });
+      if (!user.artistApplication) throw new Error('Expected the test application to be created');
+      return user.artistApplication.id;
+    };
+    const rejectedEmail = `workflow-${workflowMarker}-reject@example.com`;
+    const concurrentEmail = `workflow-${workflowMarker}-concurrent@example.com`;
+    const rejectedApplicationId = await createVerifiedApplication(rejectedEmail, 'Rejected workflow artist');
+    const concurrentApplicationId = await createVerifiedApplication(concurrentEmail, 'Concurrent workflow artist');
 
     await request(server!)
       .get('/api/v1/artists/operator/applications')
       .set('Authorization', `Bearer ${operatorToken}`)
       .expect(200)
-      .expect(({ body }) => expect(body.some((application: { id: string }) => application.id === applicationId)).toBe(false));
+      .expect(({ body }) => expect(body.items.some((application: { id: string }) => application.id === applicationId)).toBe(false));
 
     await request(server!)
       .post('/api/v1/artists/portal/verify-email')
@@ -203,6 +225,64 @@ describe('Authentication HTTP flow (integration)', () => {
       .set('Origin', origin)
       .send({ token: verificationToken })
       .expect(401);
+
+    const firstPage = await request(server!)
+      .get(`/api/v1/artists/operator/applications?search=workflow-${workflowMarker}&page=1&pageSize=1`)
+      .set('Authorization', `Bearer ${operatorToken}`)
+      .expect(200);
+    expect(firstPage.body).toMatchObject({ total: 2, page: 1, pageSize: 1, totalPages: 2 });
+    expect(firstPage.body.items).toHaveLength(1);
+    const secondPage = await request(server!)
+      .get(`/api/v1/artists/operator/applications?search=workflow-${workflowMarker}&page=2&pageSize=1`)
+      .set('Authorization', `Bearer ${operatorToken}`)
+      .expect(200);
+    expect(secondPage.body.items).toHaveLength(1);
+    expect(secondPage.body.items[0].id).not.toBe(firstPage.body.items[0].id);
+    await request(server!)
+      .get('/api/v1/artists/operator/applications?page=0')
+      .set('Authorization', `Bearer ${operatorToken}`)
+      .expect(400);
+
+    await request(server!)
+      .patch(`/api/v1/artists/operator/applications/${rejectedApplicationId}/review`)
+      .set('Authorization', `Bearer ${operatorToken}`)
+      .send({ action: 'REJECT', note: 'The application does not meet the current criteria.' })
+      .expect(200)
+      .expect(({ body }) => expect(body.status).toBe('REJECTED'));
+    await request(server!)
+      .get(`/api/v1/artists/operator/applications?status=REJECTED&search=${encodeURIComponent(rejectedEmail)}`)
+      .set('Authorization', `Bearer ${operatorToken}`)
+      .expect(200)
+      .expect(({ body }) => {
+        expect(body.items).toHaveLength(1);
+        expect(body.items[0].reviews[0]).toMatchObject({
+          action: 'REJECT',
+          note: 'The application does not meet the current criteria.',
+          reviewer: { email: operatorEmail, profile: { displayName: 'CI Operator' } },
+        });
+      });
+    expect((await prisma!.user.findUnique({ where: { email: rejectedEmail } }))?.roles).toEqual(['LISTENER']);
+
+    const concurrentResults = await Promise.all([
+      request(server!)
+        .patch(`/api/v1/artists/operator/applications/${concurrentApplicationId}/review`)
+        .set('Authorization', `Bearer ${operatorToken}`)
+        .send({ action: 'APPROVE' }),
+      request(server!)
+        .patch(`/api/v1/artists/operator/applications/${concurrentApplicationId}/review`)
+        .set('Authorization', `Bearer ${operatorToken}`)
+        .send({ action: 'REJECT' }),
+    ]);
+    expect(concurrentResults.map(({ status }) => status).sort()).toEqual([200, 409]);
+    const concurrentResult = concurrentResults.find(({ status }) => status === 200)!;
+    await request(server!)
+      .get(`/api/v1/artists/operator/applications?status=${concurrentResult.body.status}&search=${encodeURIComponent(concurrentEmail)}`)
+      .set('Authorization', `Bearer ${operatorToken}`)
+      .expect(200)
+      .expect(({ body }) => {
+        expect(body.items).toHaveLength(1);
+        expect(body.items[0].reviews.filter((review: { action: string }) => ['APPROVE', 'REJECT'].includes(review.action))).toHaveLength(1);
+      });
 
     const applicantLogin = await request(server!)
       .post('/api/v1/artists/portal/login')
@@ -252,6 +332,17 @@ describe('Authentication HTTP flow (integration)', () => {
       .send({ action: 'REQUEST_INFORMATION', note: 'Please provide proof that you own this recording.' })
       .expect(200)
       .expect(({ body }) => expect(body.status).toBe('INFORMATION_REQUESTED'));
+    await request(server!)
+      .get(`/api/v1/artists/operator/applications?status=INFORMATION_REQUESTED&search=${encodeURIComponent(artistEmail)}`)
+      .set('Authorization', `Bearer ${operatorToken}`)
+      .expect(200)
+      .expect(({ body }) => {
+        expect(body.items).toHaveLength(1);
+        expect(body.items[0].reviews[0]).toMatchObject({
+          action: 'REQUEST_INFORMATION',
+          reviewer: { email: operatorEmail, profile: { displayName: 'CI Operator' } },
+        });
+      });
 
     await request(server!)
       .get('/api/v1/artists/portal/application')
@@ -268,6 +359,11 @@ describe('Authentication HTTP flow (integration)', () => {
       .send({ message: 'I own the recording and can provide the original project file.' })
       .expect(201)
       .expect(({ body }) => expect(body.status).toBe('PENDING_REVIEW'));
+    await request(server!)
+      .post('/api/v1/artists/portal/application/respond')
+      .set('Authorization', `Bearer ${applicantToken}`)
+      .send({ message: 'A duplicate response must not be accepted.' })
+      .expect(409);
 
     await request(server!)
       .get('/api/v1/artists/portal/application')
@@ -276,6 +372,25 @@ describe('Authentication HTTP flow (integration)', () => {
       .expect(({ body }) => {
         expect(body.status).toBe('PENDING_REVIEW');
         expect(body.reviews.some((review: { action: string }) => review.action === 'ARTIST_RESPONSE')).toBe(true);
+      });
+
+    await request(server!)
+      .get(`/api/v1/artists/operator/applications?status=PENDING_REVIEW&search=${encodeURIComponent(artistEmail)}`)
+      .set('Authorization', `Bearer ${operatorToken}`)
+      .expect(200)
+      .expect(({ body }) => {
+        expect(body.items).toHaveLength(1);
+        expect(body.items[0].operatorNote).toBeNull();
+        expect(body.items[0].reviews).toEqual(expect.arrayContaining([
+          expect.objectContaining({
+            action: 'REQUEST_INFORMATION',
+            reviewer: expect.objectContaining({ email: operatorEmail, profile: { displayName: 'CI Operator' } }),
+          }),
+          expect.objectContaining({
+            action: 'ARTIST_RESPONSE',
+            reviewer: expect.objectContaining({ email: artistEmail, profile: { displayName: 'CI Artist' } }),
+          }),
+        ]));
       });
 
     await request(server!)
@@ -288,9 +403,7 @@ describe('Authentication HTTP flow (integration)', () => {
       .get('/api/v1/artists/operator/applications')
       .set('Authorization', `Bearer ${operatorToken}`)
       .expect(200)
-      .expect(({ body }) => {
-        expect(body.some((application: { id: string; status: string }) => application.id === applicationId && application.status === 'PENDING_REVIEW')).toBe(true);
-      });
+      .expect(({ body }) => expect(body.items.some((application: { id: string; status: string }) => application.id === applicationId && application.status === 'PENDING_REVIEW')).toBe(true));
 
     const existingListenerEmail = `existing-listener-${randomUUID()}@example.com`;
     cleanupEmails.push(existingListenerEmail);
@@ -393,6 +506,16 @@ describe('Authentication HTTP flow (integration)', () => {
       .get('/api/v1/artists/me')
       .set('Authorization', `Bearer ${restoredLogin.body.accessToken}`)
       .expect(200);
+    await request(server!)
+      .get(`/api/v1/artists/operator/applications?status=APPROVED&search=${encodeURIComponent(artistEmail)}`)
+      .set('Authorization', `Bearer ${operatorToken}`)
+      .expect(200)
+      .expect(({ body }) => {
+        expect(body.items).toHaveLength(1);
+        expect(body.items[0].reviews.map((review: { action: string }) => review.action).sort()).toEqual([
+          'RESTORE', 'SUSPEND', 'APPROVE', 'ARTIST_RESPONSE', 'REQUEST_INFORMATION',
+        ].sort());
+      });
   });
 
 });

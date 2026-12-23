@@ -1,7 +1,9 @@
+import 'reflect-metadata';
 import { plainToInstance } from 'class-transformer';
 import { validate } from 'class-validator';
 import { ReviewArtistApplicationDto } from './review-artist-application.dto';
 import { RespondArtistInformationDto } from './respond-artist-information.dto';
+import { ListArtistApplicationsDto } from './list-artist-applications.dto';
 
 describe('Artist application workflow DTOs', () => {
   it('requires a useful operator note when requesting information', async () => {
@@ -25,5 +27,16 @@ describe('Artist application workflow DTOs', () => {
     const dto = plainToInstance(RespondArtistInformationDto, { message: '  Here are the requested details.  ' });
     expect(await validate(dto)).toHaveLength(0);
     expect(dto.message).toBe('Here are the requested details.');
+  });
+
+  it('validates operator status filters and bounded pagination', async () => {
+    const dto = plainToInstance(ListArtistApplicationsDto, {
+      status: 'INFORMATION_REQUESTED', search: '  Lahore  ', page: '2', pageSize: '50',
+    });
+    expect(await validate(dto)).toHaveLength(0);
+    expect(dto).toMatchObject({ search: 'Lahore', page: 2, pageSize: 50 });
+
+    const invalid = plainToInstance(ListArtistApplicationsDto, { status: 'INVALID', page: '0', pageSize: '101' });
+    expect(await validate(invalid)).not.toHaveLength(0);
   });
 });

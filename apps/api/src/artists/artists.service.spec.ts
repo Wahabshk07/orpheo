@@ -3,19 +3,46 @@ import { ArtistsService } from './artists.service';
 
 describe('ArtistsService application review workflow', () => {
   const prisma = {
-    artistApplication: { findUnique: jest.fn(), findMany: jest.fn() },
+    artistApplication: { findUnique: jest.fn(), findMany: jest.fn(), count: jest.fn() },
+    user: { findMany: jest.fn() },
     $transaction: jest.fn(),
   };
   const service = new ArtistsService(prisma as never);
 
   beforeEach(() => jest.clearAllMocks());
 
-  it('only lists applications with verified email addresses', async () => {
-    prisma.artistApplication.findMany.mockResolvedValue([]);
-    await service.listApplications();
+  it('filters and paginates verified applications and resolves audit actors', async () => {
+    prisma.artistApplication.findMany.mockResolvedValue([{
+      id: 'application-1',
+      reviews: [{ action: 'APPROVE', note: null, createdAt: new Date(), reviewerId: 'operator-1' }],
+    }]);
+    prisma.artistApplication.count.mockResolvedValue(21);
+    prisma.user.findMany.mockResolvedValue([{
+      id: 'operator-1', email: 'operator@example.com', profile: { displayName: 'Operator' },
+    }]);
+
+    const result = await service.listApplications({
+      status: 'PENDING_REVIEW', search: '  artist  ', page: 2, pageSize: 10,
+    });
+
     expect(prisma.artistApplication.findMany).toHaveBeenCalledWith(expect.objectContaining({
-      where: expect.objectContaining({ user: { is: { emailVerifiedAt: { not: null } } } }),
+      where: expect.objectContaining({
+        status: 'PENDING_REVIEW',
+        user: { is: expect.objectContaining({
+          emailVerifiedAt: { not: null },
+          OR: expect.arrayContaining([
+            { email: { contains: 'artist', mode: 'insensitive' } },
+            { artistProfile: { is: { stageName: { contains: 'artist', mode: 'insensitive' } } } },
+          ]),
+        }) },
+      }),
+      skip: 10,
+      take: 10,
     }));
+    expect(result).toMatchObject({
+      total: 21, page: 2, pageSize: 10, totalPages: 3,
+      items: [{ reviews: [{ reviewer: { email: 'operator@example.com' } }] }],
+    });
   });
 
   it('does not allow review before the applicant verifies their email', async () => {
@@ -171,7 +198,7 @@ describe('ArtistsService application review workflow', () => {
       .resolves.toEqual({ id: 'application-1', status: 'PENDING_REVIEW' });
     expect(tx.artistApplication.updateMany).toHaveBeenCalledWith({
       where: { id: 'application-1', status: 'INFORMATION_REQUESTED' },
-      data: { status: 'PENDING_REVIEW', reviewedAt: null, reviewedById: null },
+      data: { status: 'PENDING_REVIEW', reviewedAt: null, reviewedById: null, operatorNote: null },
     });
     expect(tx.artistReview.create).toHaveBeenCalledWith({
       data: { applicationId: 'application-1', reviewerId: 'artist-1', action: 'ARTIST_RESPONSE', note: 'Here are the requested details.' },

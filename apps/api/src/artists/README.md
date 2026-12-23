@@ -11,12 +11,12 @@
 - `PATCH /api/v1/artists/me` uses the same guards and validates/upserts the artist's own profile; the BFF exposes it at `/api/bff/artists/me`. Profile fields are normalized and genres are bounded to 12 unique values.
 
 ## Operator workflow
-- `GET /api/v1/artists/operator/applications` lists pending and information-requested applications by default.
+- `GET /api/v1/artists/operator/applications` lists pending and information-requested applications by default. Optional `status`, `search`, `page` (1-based), and `pageSize` (1–100, default 20) parameters support filtering and pagination; search covers applicant email, display/stage name and city. The response includes `items`, `total`, `page`, `pageSize`, and `totalPages`.
 - `PATCH /api/v1/artists/operator/applications/:applicationId/review` accepts APPROVE, REJECT, REQUEST_INFORMATION, SUSPEND or RESTORE. Requests for information require a non-empty operator note.
 - Review transitions are explicit and conditional on the status read by the reviewer; a stale concurrent review returns a conflict instead of overwriting the other operator's decision.
 - `GET /api/v1/artists/portal/application` returns only the authenticated applicant's status and review history.
 - `POST /api/v1/artists/portal/application/respond` lets an authenticated applicant answer an open information request. It atomically returns the application to `PENDING_REVIEW` and records an `ARTIST_RESPONSE` history item.
-- Only OPERATOR and ADMIN roles can review applications. Each decision is recorded in `artist_reviews`.
+- Only OPERATOR and ADMIN roles can review applications. Each decision and applicant response is recorded in `artist_reviews` with actor ID, note, and timestamp; the operator queue resolves actor names/emails for the audit history.
 - Approval atomically sets application status to APPROVED and adds ARTIST role. Rejection or suspension removes ARTIST role. Approval, rejection, suspension and restoration revoke active sessions so permission changes require fresh authentication. The guard also checks application status and email verification on every protected request.
 
 ## Private audio assets

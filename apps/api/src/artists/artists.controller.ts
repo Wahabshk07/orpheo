@@ -9,6 +9,7 @@ import { isAllowedOrigin } from '../config/allowed-origins';
 import { ArtistAccessGuard } from './guards/artist-access.guard';
 import { OperatorGuard } from './guards/operator.guard';
 import { ReviewArtistApplicationDto } from './dto/review-artist-application.dto';
+import { ListArtistApplicationsDto } from './dto/list-artist-applications.dto';
 import { ArtistsService } from './artists.service';
 import { MusicService } from '../music/music.service';
 import { RespondArtistInformationDto } from './dto/respond-artist-information.dto';
@@ -117,7 +118,7 @@ export class ArtistsController {
 
   @UseGuards(JwtAuthGuard, OperatorGuard)
   @Get('operator/applications')
-  listApplications(@Query('status') status?: string) { return this.artists.listApplications(status); }
+  listApplications(@Query() query: ListArtistApplicationsDto) { return this.artists.listApplications(query); }
 
   @UseGuards(JwtAuthGuard, OperatorGuard)
   @Patch('operator/applications/:applicationId/review')
