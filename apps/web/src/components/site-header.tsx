@@ -34,7 +34,7 @@ export function SiteHeader() {
             <button type="button" onClick={() => void retrySession()} className="text-xs text-destructive hover:underline">Session unavailable · Retry</button>
           ) : user ? (
             <>
-              <span className="max-w-24 truncate text-xs text-muted-foreground sm:max-w-40" data-testid="account-name">{user.profile?.displayName ?? user.email}</span>
+              <span className="hidden max-w-24 truncate text-xs text-muted-foreground sm:inline sm:max-w-40" data-testid="account-name">{user.profile?.displayName ?? user.email}</span>
               <Link href="/rooms/new" className="inline-flex h-9 items-center gap-2 rounded-lg bg-primary px-3 text-xs font-semibold text-primary-foreground transition-colors hover:bg-primary/90">
                 <Plus size={14} /><span className="hidden sm:inline">New room</span><span className="sm:hidden">Create</span>
               </Link>
