@@ -36,6 +36,6 @@ import { SocialModule } from '../social/social.module';
       inject: [RoyaltyFreeAdapter, UploadAdapter, YouTubeAdapter, SpotifyAdapter, AudiusAdapter],
     },
   ],
-  exports: [MusicService, MusicProviderRegistry],
+  exports: [MusicService, MusicProviderRegistry, S3ObjectStore],
 })
 export class MusicModule {}
